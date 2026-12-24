@@ -2,10 +2,12 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="dust" xml:lang="ca">
   <info>
     <link type="guide" xref="index" group="develop"/>
-    <revision pkgversion="0.2.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.3.0" date="2026-12-24" status="final"/>
     <desc>Tria la detecció per infraroigs o per programari.</desc>
   </info>
   <title>Pols i ratllades</title>
-  <p>A <gui>Escàner</gui> activa <gui>Captura els infraroigs</gui> abans de digitalitzar si el controlador ho permet. Després obre <gui>Detall</gui> i revisa les marques abans d’aplicar la correcció.</p>
+  <p>A <gui>Escàner</gui> activa <gui>Captura els infraroigs</gui> abans de l’escaneig definitiu si el controlador ho permet. Sota la foto, tria <gui>Abans</gui> i <gui>Després</gui> o prem <key>Ctrl+B</key> per comparar amb el mateix zoom. <gui>Màscara</gui> ressalta les zones que es repararien. Pots alternar les vistes sense canviar el resultat desat.</p>
+  <p>Desmarca <gui>Aplica la correcció IR</gui> per conservar la foto sense netejar. Es mantenen els altres ajustos, la captura, el canal infraroig i els traços del pinzell. Pots desfer la tria o tornar a activar la correcció quan vulguis. Si ja s’havia exportat una còpia automàtica, torna a <link xref="export">exportar</link> per obtenir la nova versió.</p>
+  <p>A <gui>Detall</gui> pots canviar la sensibilitat de la detecció. La lupa permet revisar una zona a mida real.</p>
   <p>Per a pel·lícula de plata, Kodachrome o un fitxer sense canal infraroig, fes servir la detecció per programari. Comença amb poca sensibilitat per conservar la textura. Al menú inferior pots protegir un detall, reparar una brossa o retirar una màscara.</p>
 </page>

@@ -41,6 +41,7 @@ const SHORTCUTS: [(&str, &[(&str, &str)]); 5] = [
             ("<Primary>minus", "Zoom out"),
             ("<Primary>0", "Fit to window"),
             ("<Primary>1", "Actual pixels"),
+            ("<Primary>b", "Compare before and after dust removal"),
             ("F9", "Show or hide the frames"),
             ("<Shift>F9", "Show or hide the inspector"),
         ],
@@ -212,6 +213,7 @@ impl Window {
         simple("rename-roll", Box::new(|w| w.roll_name_dialog(true, false)));
         simple("selection-metadata", Box::new(|w| w.metadata_for(w.upcast_ref(), true)));
         simple("immich", Box::new(|w| w.open_immich(w.upcast_ref(), None)));
+        simple("compare-dust", Box::new(|w| w.toggle_comparison()));
         simple("open-raw", Box::new(|w| w.open_raw_scans()));
         simple("open-roll", Box::new(|w| w.open_roll_dialog()));
         simple(

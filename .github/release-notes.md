@@ -10,6 +10,15 @@ flatpak run io.github.cschalle.NegativeVibes
 
 El archivo `SHA256SUMS` permite comprobar la descarga con `sha256sum --ignore-missing -c SHA256SUMS`.
 
+### Novedades de la versión 0.3.0
+
+- Usa **Antes**, **Después** y **Máscara** debajo de la foto. **Ctrl+B** alterna la vista sin cambiar lo que se exportará. Desmarca **Aplicar corrección IR** para conservar la foto sin limpiar.
+- En **Preferencias → Escaneo** puedes dejar la captura infrarroja activada y comenzar los nuevos carretes sin corrección automática.
+- **Ctrl+E** permite guardar ambas versiones, el TIFF original con sus canales y una máscara PNG independiente. Solo el archivo principal se envía a los servicios que actives.
+- Abre **Preferencias → Immich** para configurar el servidor y las credenciales. Si eliges recordar el acceso, la clave API o el token de sesión se guarda en el depósito de claves del sistema.
+
+### Otros controles
+
 - **Ctrl+N** guarda el carrete actual y abre uno vacío con el nombre que elijas.
 - **Ctrl o Mayús + clic** selecciona varios fotogramas. El botón derecho abre las acciones de edición y exportación. Puedes editar los anteriores mientras capturas el siguiente.
 - **Ctrl+I** abre los metadatos del carrete y de la selección. Admite fecha parcial, descripción, escáner, lugar y coordenadas. Si la selección mezcla permisos, puedes conservar la decisión de cada foto o aplicar una opción común. Al exportar puedes excluir todas las ubicaciones.

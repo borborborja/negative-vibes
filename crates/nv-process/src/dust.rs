@@ -1125,6 +1125,28 @@ pub fn apply_placed(
     if params.mode == DustMode::Off {
         return (pixels.to_vec(), None);
     }
+    let report = detect_placed(pixels, ir, w, h, params, factor, origin, full);
+    let mut out = pixels.to_vec();
+    if params.mode == DustMode::Correct
+        && let Some(report) = &report
+    {
+        repair(&mut out, &report.mask, w, h);
+    }
+    (out, report)
+}
+
+/// The repair mask is independent of whether the user chose to apply it.
+/// Use the same registration, detector and brush priority for a mask export.
+pub(crate) fn detect_placed(
+    pixels: &[f32],
+    ir: Option<&[f32]>,
+    w: usize,
+    h: usize,
+    params: &DustParams,
+    factor: usize,
+    origin: (usize, usize),
+    full: (usize, usize),
+) -> Option<DustReport> {
     let detected = match (params.method, ir) {
         (DustMethod::Software, _) => Some(detect_software(pixels, w, h, params, factor)),
         (DustMethod::Infrared, Some(ir)) => match registration(pixels, ir, w, h, params, factor) {
@@ -1135,9 +1157,9 @@ pub fn apply_placed(
     };
     // Without a plane there is nothing to detect, but a stroke can still ask for a repair.
     if detected.is_none() && params.include.is_empty() {
-        return (pixels.to_vec(), None);
+        return None;
     }
-    let mut report = detected.unwrap_or(DustReport { mask: vec![0; w * h], marks: 0, covered: 0.0 });
+    let mut report = detected.unwrap_or_else(|| DustReport { mask: vec![0; w * h], marks: 0, covered: 0.0 });
 
     // The person's brush wins over the detector: protected pixels are left
     // alone, painted-in pixels are repaired.
@@ -1159,11 +1181,7 @@ pub fn apply_placed(
     }
     report.covered = report.mask.iter().map(|m| *m as usize).sum::<usize>() as f32 / (w * h).max(1) as f32;
 
-    let mut out = pixels.to_vec();
-    if params.mode == DustMode::Correct {
-        repair(&mut out, &report.mask, w, h);
-    }
-    (out, Some(report))
+    Some(report)
 }
 
 #[cfg(test)]

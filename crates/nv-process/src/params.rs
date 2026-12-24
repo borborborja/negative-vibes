@@ -101,3 +101,21 @@ pub struct ProcessParams {
     #[serde(default)]
     pub input: Option<crate::input::InputProfile>,
 }
+
+impl ProcessParams {
+    /// Kodachrome's dyes also block infrared. Use the same software
+    /// fallback for the picture, comparison, and exported repair mask.
+    pub fn dust_method(&self) -> crate::DustMethod {
+        if self.image_type == ImageType::Kodachrome { crate::DustMethod::Software } else { self.dust.method }
+    }
+
+    pub(crate) fn dust_for_image(&self) -> std::borrow::Cow<'_, DustParams> {
+        let method = self.dust_method();
+        if method == self.dust.method { std::borrow::Cow::Borrowed(&self.dust) } else { std::borrow::Cow::Owned(DustParams { method, ..self.dust.clone() }) }
+    }
+
+    /// A repair brush can supply the mask even without a detector.
+    pub fn can_detect_dust(&self, has_ir: bool) -> bool {
+        self.dust_method() == crate::DustMethod::Software || has_ir || !self.dust.include.is_empty()
+    }
+}

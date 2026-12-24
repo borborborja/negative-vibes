@@ -685,6 +685,19 @@ means the same at any zoom, in a tile, in the loupe and in an export, and follow
 when it is rotated. Strokes belong to the frame whatever scope is selected, are saved in
 `roll.json`, and are one undo step each.
 
+**Comparison and export (0.3.0).** The canvas, full-quality overlay and loupe share
+a temporary dust mode. Ctrl+B switches between Off and Correct, and Mask displays
+Mark. The check button commits the correction through the current edit scope and
+undo history. No additional frame data is stored. The scan, detector settings and
+brush strokes reproduce the mask even with correction off.
+
+The optional grayscale PNG goes through the same tiles, margins, registration,
+brushes and geometric transforms as the picture. Its single channel records
+coverage before colour encoding. On the 864 × 645 Plustek tulip fixture, the
+rotated and flipped PNG matches all 10,272 marked pixels and all 547,008
+unmarked pixels. The optional original is a byte-for-byte copy of the roll TIFF.
+Additional files share the primary file's numbered stem and stay local.
+
 ### 7.6 Colour management
 
 - **Input.** A scanner profile built with **Calibrate with IT8 Target…**: the raw scan is written

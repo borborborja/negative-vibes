@@ -42,6 +42,7 @@ pub fn freeze(proxy: &Proxy, params: &ProcessParams) -> ProcessParams {
     // The offset of the infrared is a property of the scan: measure it once on
     // the proxy, and every tile uses that.
     if p.dust.mode != DustMode::Off
+        && p.dust_method() == crate::DustMethod::Infrared
         && p.dust.align
         && p.dust.ir_shift.is_none()
         && let Some(ir) = &proxy.ir
@@ -72,7 +73,33 @@ pub fn freeze(proxy: &Proxy, params: &ProcessParams) -> ProcessParams {
 /// Render the `w × h` block at `(x0, y0)` of `raw` with frozen parameters:
 /// 8-bit RGB, `w × h × 3`, clipped to the scan.
 pub fn render_block(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize, w: usize, h: usize) -> Vec<u8> {
-    encode_output(&tile_toned(raw, frozen, x0, y0, w, h), false)
+    encode_output(&tile(raw, frozen, x0, y0, w, h, Layer::Picture), false)
+}
+
+/// Both layers must see exactly the same tiles, margins and geometry.
+/// The mask carries linear coverage, independent of the output colour space.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layer {
+    Picture,
+    DustMask,
+}
+
+impl Layer {
+    fn channels(self) -> usize {
+        match self {
+            Self::Picture => 3,
+            Self::DustMask => 1,
+        }
+    }
+
+    fn render(self, proxy: &Proxy, frozen: &ProcessParams) -> Vec<f32> {
+        if self == Self::Picture {
+            return render_toned(proxy, frozen);
+        }
+        let (w, h) = (proxy.width, proxy.height);
+        let report = crate::dust::detect_placed(&proxy.pixels, proxy.ir.as_deref(), w, h, &frozen.dust_for_image(), proxy.factor, proxy.origin, proxy.full);
+        report.map_or_else(|| vec![0.0; w * h], |r| r.mask.into_iter().map(f32::from).collect())
+    }
 }
 
 /// The toned picture of one block of the scan. With dust removal on (and an
@@ -81,22 +108,23 @@ pub fn render_block(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize
 /// neighbourhoods sees what lies beyond the block's edge. Deconvolution is
 /// the same case and is counted here too, since its kernel reaches ten pixels
 /// either side.
-fn tile_toned(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize, w: usize, h: usize) -> Vec<f32> {
-    let dust_possible = raw.channels == 4 || frozen.dust.method == crate::dust::DustMethod::Software || !frozen.dust.include.is_empty();
-    let dust = if frozen.dust.mode != DustMode::Off && dust_possible { TILE_MARGIN } else { 0 };
+fn tile(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize, w: usize, h: usize, layer: Layer) -> Vec<f32> {
+    let channels = layer.channels();
+    let dust_possible = frozen.can_detect_dust(raw.channels == 4);
+    let dust = if layer == Layer::DustMask || (frozen.dust.mode != DustMode::Off && dust_possible) { TILE_MARGIN } else { 0 };
     let margin = dust.max(crate::detail::margin(&frozen.detail, 1)).max(crate::deconv::margin(&frozen.deconv));
     if margin == 0 {
-        return render_toned(&Proxy::from_raw_region(raw, x0, y0, w, h), frozen);
+        return layer.render(&Proxy::from_raw_region(raw, x0, y0, w, h), frozen);
     }
     let (sw, sh) = (raw.width as usize, raw.effective_height() as usize);
     let (mx0, my0) = (x0.saturating_sub(margin), y0.saturating_sub(margin));
     let (mx1, my1) = ((x0 + w + margin).min(sw), (y0 + h + margin).min(sh));
-    let big = render_toned(&Proxy::from_raw_region(raw, mx0, my0, mx1 - mx0, my1 - my0), frozen);
+    let big = layer.render(&Proxy::from_raw_region(raw, mx0, my0, mx1 - mx0, my1 - my0), frozen);
     let (bw, cw, ch) = (mx1 - mx0, (x0 + w).min(sw) - x0, (y0 + h).min(sh) - y0);
-    let mut out = Vec::with_capacity(cw * ch * 3);
+    let mut out = Vec::with_capacity(cw * ch * channels);
     for y in 0..ch {
-        let row = ((y0 - my0 + y) * bw + (x0 - mx0)) * 3;
-        out.extend_from_slice(&big[row..row + cw * 3]);
+        let row = ((y0 - my0 + y) * bw + (x0 - mx0)) * channels;
+        out.extend_from_slice(&big[row..row + cw * channels]);
     }
     out
 }
@@ -106,13 +134,18 @@ fn tile_toned(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize, w: u
 /// threads. This is what exporters encode, band by band, so memory stays at
 /// one band however large the frame.
 pub fn render_toned_region(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize, w: usize, h: usize, threads: usize) -> Vec<f32> {
+    region(raw, frozen, x0, y0, w, h, threads, Layer::Picture)
+}
+
+fn region(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize, w: usize, h: usize, threads: usize, layer: Layer) -> Vec<f32> {
+    let channels = layer.channels();
     let (rw, rh) = (raw.width as usize, raw.effective_height() as usize);
     let (x1, y1) = ((x0 + w).min(rw), (y0 + h).min(rh));
     if x0 >= x1 || y0 >= y1 {
         return Vec::new();
     }
     let (w, h) = (x1 - x0, y1 - y0);
-    let mut out = vec![0f32; w * h * 3];
+    let mut out = vec![0f32; w * h * channels];
 
     // Tiles are aligned to the scan, not to the block, so neighbouring bands
     // cut the same tiles and the result is identical however it is split.
@@ -132,7 +165,7 @@ pub fn render_toned_region(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0
                         break;
                     }
                     let (tx, ty) = (tx0 + i % (tx1 - tx0), ty0 + i / (tx1 - tx0));
-                    let tile = tile_toned(raw, frozen, tx * TILE, ty * TILE, TILE, TILE);
+                    let tile = tile(raw, frozen, tx * TILE, ty * TILE, TILE, TILE, layer);
                     if send.send((i, tile)).is_err() {
                         break;
                     }
@@ -146,9 +179,9 @@ pub fn render_toned_region(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0
             let tw = TILE.min(rw - px0);
             let (cx0, cx1) = (x0.max(px0), x1.min(px0 + tw));
             for y in y0.max(py0)..y1.min(py0 + TILE) {
-                let src = ((y - py0) * tw + (cx0 - px0)) * 3;
-                let dst = ((y - y0) * w + (cx0 - x0)) * 3;
-                out[dst..dst + (cx1 - cx0) * 3].copy_from_slice(&tile[src..src + (cx1 - cx0) * 3]);
+                let src = ((y - py0) * tw + (cx0 - px0)) * channels;
+                let dst = ((y - y0) * w + (cx0 - x0)) * channels;
+                out[dst..dst + (cx1 - cx0) * channels].copy_from_slice(&tile[src..src + (cx1 - cx0) * channels]);
             }
         }
     });
@@ -160,8 +193,13 @@ pub fn render_toned_region(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0
 /// the scan that block comes from is rendered, so an exporter can write a
 /// rotated frame band by band as cheaply as an upright one.
 pub fn render_toned_region_oriented(raw: &FrameBuf, frozen: &ProcessParams, orientation: Orientation, x0: usize, y0: usize, w: usize, h: usize, threads: usize) -> Vec<f32> {
+    oriented_region(raw, frozen, orientation, x0, y0, w, h, threads, Layer::Picture)
+}
+
+fn oriented_region(raw: &FrameBuf, frozen: &ProcessParams, orientation: Orientation, x0: usize, y0: usize, w: usize, h: usize, threads: usize, layer: Layer) -> Vec<f32> {
+    let channels = layer.channels();
     if orientation.is_identity() {
-        return render_toned_region(raw, frozen, x0, y0, w, h, threads);
+        return region(raw, frozen, x0, y0, w, h, threads, layer);
     }
     let (sw, sh) = (raw.width as usize, raw.effective_height() as usize);
     let (ow, oh) = orientation.output_size(sw, sh);
@@ -175,13 +213,13 @@ pub fn render_toned_region_oriented(raw: &FrameBuf, frozen: &ProcessParams, orie
     let corners = [(x0, y0), (x1 - 1, y0), (x0, y1 - 1), (x1 - 1, y1 - 1)].map(|(x, y)| orientation.source_of(x, y, sw, sh));
     let (bx0, bx1) = (corners.iter().map(|c| c.0).min().unwrap_or(0), corners.iter().map(|c| c.0).max().unwrap_or(0) + 1);
     let (by0, by1) = (corners.iter().map(|c| c.1).min().unwrap_or(0), corners.iter().map(|c| c.1).max().unwrap_or(0) + 1);
-    let (bw, block) = (bx1 - bx0, render_toned_region(raw, frozen, bx0, by0, bx1 - bx0, by1 - by0, threads));
+    let (bw, block) = (bx1 - bx0, region(raw, frozen, bx0, by0, bx1 - bx0, by1 - by0, threads, layer));
 
-    let mut out = Vec::with_capacity(w * h * 3);
+    let mut out = Vec::with_capacity(w * h * channels);
     for oy in y0..y1 {
         for ox in x0..x1 {
             let (sx, sy) = orientation.source_of(ox, oy, sw, sh);
-            out.extend_from_slice(&block[((sy - by0) * bw + (sx - bx0)) * 3..][..3]);
+            out.extend_from_slice(&block[((sy - by0) * bw + (sx - bx0)) * channels..][..channels]);
         }
     }
     out
@@ -202,8 +240,40 @@ pub fn render_toned_region_straightened(
     h: usize,
     threads: usize,
 ) -> Vec<f32> {
+    straightened_region(raw, frozen, orientation, angle_deg, x0, y0, w, h, threads, Layer::Picture)
+}
+
+/// Single-channel dust coverage in the exact output geometry of the photo.
+/// Freeze with dust enabled so every band uses the same infrared registration.
+pub fn render_mask_region_straightened(
+    raw: &FrameBuf,
+    frozen: &ProcessParams,
+    orientation: Orientation,
+    angle_deg: f32,
+    x0: usize,
+    y0: usize,
+    w: usize,
+    h: usize,
+    threads: usize,
+) -> Vec<f32> {
+    straightened_region(raw, frozen, orientation, angle_deg, x0, y0, w, h, threads, Layer::DustMask)
+}
+
+fn straightened_region(
+    raw: &FrameBuf,
+    frozen: &ProcessParams,
+    orientation: Orientation,
+    angle_deg: f32,
+    x0: usize,
+    y0: usize,
+    w: usize,
+    h: usize,
+    threads: usize,
+    layer: Layer,
+) -> Vec<f32> {
+    let channels = layer.channels();
     if angle_deg.abs() < 0.005 {
-        return render_toned_region_oriented(raw, frozen, orientation, x0, y0, w, h, threads);
+        return oriented_region(raw, frozen, orientation, x0, y0, w, h, threads, layer);
     }
     let (pw, ph) = orientation.output_size(raw.width as usize, raw.effective_height() as usize);
     let (x1, y1) = ((x0 + w).min(pw), (y0 + h).min(ph));
@@ -212,10 +282,10 @@ pub fn render_toned_region_straightened(
     }
     let block = (x0, y0, x1 - x0, y1 - y0);
     let bounds = crate::straighten::source_bounds(angle_deg, (pw, ph), block);
-    let src = render_toned_region_oriented(raw, frozen, orientation, bounds.0, bounds.1, bounds.2, bounds.3, threads);
+    let src = oriented_region(raw, frozen, orientation, bounds.0, bounds.1, bounds.2, bounds.3, threads, layer);
     // The renderer clips to the picture, so the block it returns may be smaller than asked.
     let bounds = (bounds.0, bounds.1, bounds.2.min(pw - bounds.0), bounds.3.min(ph - bounds.1));
-    crate::straighten::straighten_block(&src, bounds, (pw, ph), angle_deg, block, 3)
+    crate::straighten::straighten_block(&src, bounds, (pw, ph), angle_deg, block, channels)
 }
 
 /// The whole of `raw`, rendered tile by tile on `threads` threads.

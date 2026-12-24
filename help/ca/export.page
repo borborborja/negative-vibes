@@ -2,11 +2,14 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="export" xml:lang="ca">
   <info>
     <link type="guide" xref="index" group="output"/>
-    <revision pkgversion="0.2.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.3.0" date="2026-12-24" status="final"/>
     <desc>Desa una còpia per compartir o un màster d’arxiu.</desc>
   </info>
   <title>Exportar fitxers</title>
   <p>Prem <key>Ctrl+E</key> i tria la selecció o tots els fotogrames escanejats. Comprova la carpeta, el nom d’exemple, la mida i el format. Una vista prèvia necessita un escaneig definitiu abans d’exportar-la.</p>
+  <p>A <gui>Neteja de pols i originals</gui>, <gui>Segons l’edició</gui> respecta la correcció desada per a cada foto. <gui>Abans</gui> manté el revelatge i omet la neteja. <gui>Després</gui> l’aplica. <gui>Totes dues</gui> desa la foto corregida i una altra sense netejar amb el sufix <code>-before</code>. El DNG sempre es desa sense revelar.</p>
+  <p><gui>Desa l’escaneig original</gui> copia el TIFF complet del rodet, amb les vores i el canal infraroig si n’hi ha, a <code>-original.tif</code>. <gui>Desa la màscara de pols</gui> crea <code>-mask.png</code> fins i tot amb la correcció desactivada. El blanc marca les reparacions, el negre les zones intactes i els grisos la cobertura parcial en reduir o redreçar. La màscara segueix l’enquadrament de la foto exportada.</p>
+  <p>Aquestes opcions només s’apliquen a aquest lot. Les fotos sense detecció de pols s’exporten sense màscara ni segona versió. Si actives l’Immich o Google Fotos, només s’envia el fitxer principal.</p>
   <p>El JPEG serveix per compartir. El TIFF i el PNG permeten conservar més profunditat. El DNG lineal desa la captura per tornar-la a revelar. Per conservar tota la feina desa també la carpeta .nvroll.</p>
   <p>Tria si vols incloure metadades i si vols amagar totes les ubicacions en aquesta exportació. La cua et permet continuar treballant i consultar el resultat. Espera que acabi abans de tancar.</p>
 </page>

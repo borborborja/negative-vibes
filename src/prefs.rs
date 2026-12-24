@@ -70,6 +70,8 @@ pub struct Prefs {
     pub preview_dpi: u32,
     /// Capture infrared by default, where the scanner can.
     pub scan_ir: bool,
+    /// Independent of capture: a new roll may start with the mask unused.
+    pub correct_ir: bool,
     /// Passes averaged by default, and the longer exposure for multi-exposure.
     pub samples: u8,
     pub long_exposure: Option<f32>,
@@ -78,8 +80,11 @@ pub struct Prefs {
     pub pass_align_limit: u32,
     /// A scanner (IT8) profile new rolls start with.
     pub scanner_profile: Option<String>,
-    /// A Google OAuth client to sign in with, instead of the one built into this copy.
+    /// Only the normalised API root and a hint for choosing Saved sign-in.
+    /// The API key or session token belongs exclusively in the system keyring.
     pub immich_server: String,
+    pub immich_saved: bool,
+    /// A Google OAuth client to sign in with, instead of the one built into this copy.
     pub google_client_id: String,
     pub google_client_secret: String,
 }
@@ -110,20 +115,29 @@ impl Default for Prefs {
             completion_sound: false,
             preview_dpi: 300,
             scan_ir: true,
+            correct_ir: true,
             samples: 1,
             long_exposure: None,
             ir_align_limit: 20,
             pass_align_limit: 20,
             scanner_profile: None,
             immich_server: String::new(),
+            immich_saved: false,
             google_client_id: String::new(),
             google_client_secret: String::new(),
         }
     }
 }
 
+#[cfg(test)]
+pub static TEST_PATH: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 /// `~/.config/negative-vibes/preferences.json`.
 pub fn path() -> PathBuf {
+    #[cfg(test)]
+    if let Some(path) = TEST_PATH.get() {
+        return path.clone();
+    }
     glib::user_config_dir().join("negative-vibes").join("preferences.json")
 }
 
@@ -184,6 +198,7 @@ mod tests {
         assert_eq!(Prefs::default().appearance, Appearance::System);
         let old: Prefs = serde_json::from_str(r#"{"scan_dpi": 600}"#).unwrap();
         assert_eq!(old.appearance, Appearance::System);
+        assert!(old.correct_ir && !old.immich_saved);
         let dark: Prefs = serde_json::from_str(r#"{"appearance": "dark"}"#).unwrap();
         assert_eq!(dark.appearance, Appearance::Dark);
         assert!(serde_json::to_string(&Prefs { appearance: Appearance::Light, ..Default::default() }).unwrap().contains(r#""appearance":"light""#));

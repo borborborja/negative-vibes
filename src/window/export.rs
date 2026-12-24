@@ -8,7 +8,7 @@ use nv_export::{ExportSettings, NameContext, render_template};
 use nv_store::{ExportRecord, FrameState, Roll, RollStore};
 
 use super::Window;
-use crate::export_queue::{ExportEvent, ExportJob, ExportQueue, UploadSpec};
+use crate::export_queue::{BatchFiles, ExportEvent, ExportJob, ExportQueue, UploadSpec};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum JobState {
@@ -44,6 +44,7 @@ impl UploadState {
 #[derive(Debug, Clone)]
 pub struct JobInfo {
     pub id: u64,
+    pub raw: std::path::PathBuf,
     pub frame: u32,
     pub frame_id: String,
     pub roll_root: std::path::PathBuf,
@@ -51,6 +52,7 @@ pub struct JobInfo {
     pub settings: ExportSettings,
     pub label: String,
     pub state: JobState,
+    pub extras: Vec<std::path::PathBuf>,
     pub fraction: f32,
     pub upload: UploadState,
     pub immich: Option<crate::immich::Transfer>,
@@ -262,17 +264,17 @@ impl Window {
     /// Queue the frames' scans for export with the roll's export settings.
     /// Frames that have not been scanned are skipped, and the toast says so.
     pub(super) fn queue_export(&self, frames: &[u32]) {
-        self.queue_destinations(frames, None, false);
+        self.queue_destinations(frames, None, false, BatchFiles::default());
     }
 
-    pub(super) fn queue_destinations(&self, frames: &[u32], immich: Option<crate::immich::Destination>, omit_location: bool) {
+    pub(super) fn queue_destinations(&self, frames: &[u32], immich: Option<crate::immich::Destination>, omit_location: bool, files: BatchFiles) {
         // Uploading needs the saved sign-in, which lives in the keyring: fetch it first.
         if self.export_settings().google_photos && !self.imp().google_token_checked.get() {
             let frames = frames.to_vec();
             let original = self.imp().roll_root.borrow().clone();
             self.with_google_token(move |win| {
                 if *win.imp().roll_root.borrow() == original {
-                    win.queue_destinations(&frames, immich.clone(), omit_location);
+                    win.queue_destinations(&frames, immich.clone(), omit_location, files);
                 } else {
                     win.show_toast(tr("The roll changed before export could start"));
                 }
@@ -319,6 +321,7 @@ impl Window {
                 .then(|| nv_export::dng::DngInfo::from_metadata(&file_settings.metadata, &info, Some(self.effective_params(idx).profile.iso)));
             self.imp().export_jobs.borrow_mut().push(JobInfo {
                 id,
+                raw: raw.clone(),
                 frame: idx,
                 frame_id: self.frame_id(idx).unwrap_or_default(),
                 roll_root: roll_root.clone(),
@@ -326,6 +329,7 @@ impl Window {
                 settings: file_settings.clone(),
                 label: label.clone(),
                 state: JobState::Queued,
+                extras: vec![],
                 fraction: 0.0,
                 upload: if upload.is_some() { UploadState::Waiting } else { UploadState::No },
                 spec: upload.clone(),
@@ -345,6 +349,7 @@ impl Window {
                 xmp,
                 dng,
                 settings: file_settings,
+                files,
                 dir: dir.clone(),
                 stem,
                 upload,
@@ -465,10 +470,11 @@ impl Window {
                     o.add_toast(toast);
                 }
             }
-            ExportEvent::Done { id, report } => {
+            ExportEvent::Done { id, report, extras } => {
                 let job = self.imp().export_jobs.borrow().iter().find(|j| j.id == id).cloned();
                 set(id, &|j| {
                     j.state = JobState::Done(report.path.clone());
+                    j.extras.clone_from(&extras);
                     j.fraction = 1.0;
                 });
                 if let Some(job) = job {
@@ -593,7 +599,8 @@ impl Window {
                 }
                 JobState::Done(path) => {
                     row.set_use_markup(false);
-                    row.set_subtitle(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+                    let names = std::iter::once(path).chain(&j.extras).filter_map(|p| p.file_name()).map(|n| n.to_string_lossy()).collect::<Vec<_>>().join("\n");
+                    row.set_subtitle(&names);
                     let show = gtk::Button::builder().icon_name("folder-open-symbolic").tooltip_text(tr("Show in Files")).valign(gtk::Align::Center).css_classes(["flat"]).build();
                     show.set_action_name(Some("win.show-in-files"));
                     show.set_action_target_value(Some(&path.to_string_lossy().to_string().to_variant()));
@@ -606,8 +613,7 @@ impl Window {
                         UploadState::Failed { message, .. } => Some(tr_format!("upload failed: {message}", message = message)),
                     };
                     if let Some(sent) = sent {
-                        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        row.set_subtitle(&format!("{name} · {sent}"));
+                        row.set_subtitle(&format!("{names} · {sent}"));
                     }
                     match &j.upload {
                         UploadState::Sending => row.add_suffix(&gtk::Spinner::builder().spinning(true).valign(gtk::Align::Center).build()),

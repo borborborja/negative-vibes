@@ -2,11 +2,14 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="export" xml:lang="es">
   <info>
     <link type="guide" xref="index" group="output"/>
-    <revision pkgversion="0.2.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.3.0" date="2026-12-24" status="final"/>
     <desc>Guarda una copia para compartir o un máster de archivo.</desc>
   </info>
   <title>Exportar archivos</title>
   <p>Pulsa <key>Ctrl+E</key> y elige la selección o todos los fotogramas escaneados. Comprueba carpeta, nombre de ejemplo, tamaño y formato. Una vista previa necesita un escaneo definitivo antes de exportarse.</p>
+  <p>En <gui>Limpieza de polvo y originales</gui>, <gui>Según la edición</gui> respeta la corrección guardada para cada foto. <gui>Antes</gui> mantiene el revelado y omite la limpieza. <gui>Después</gui> la aplica. <gui>Ambas versiones</gui> guarda la foto corregida y otra sin limpiar con el sufijo <code>-before</code>. El DNG siempre se guarda sin revelar.</p>
+  <p><gui>Guardar escaneo original</gui> copia el TIFF completo del carrete, incluidos los bordes y el canal infrarrojo si lo hay, en <code>-original.tif</code>. <gui>Guardar máscara de polvo</gui> crea <code>-mask.png</code> incluso con la corrección desactivada. El blanco marca las reparaciones, el negro las zonas intactas y los grises la cobertura parcial al reducir o enderezar. La máscara sigue el encuadre de la foto exportada.</p>
+  <p>Estas opciones solo se aplican a este lote. Las fotos sin detección de polvo se exportan sin máscara ni segunda versión. Si activas Immich o Google Fotos, solo se envía el archivo principal.</p>
   <p>JPEG sirve para compartir. TIFF y PNG permiten conservar más profundidad. El DNG lineal guarda la captura para volver a revelarla. Para conservar todo el trabajo guarda también la carpeta .nvroll.</p>
   <p>Elige si quieres incluir metadatos y si deseas ocultar todas las ubicaciones en esta exportación. La cola permite seguir trabajando y consultar el resultado. Espera a que termine antes de cerrar.</p>
 </page>

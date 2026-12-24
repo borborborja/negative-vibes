@@ -112,7 +112,7 @@ impl Window {
         // Software detection works on any scan; infrared needs the plane.
         let kodachrome = imp.proc_params.borrow().as_ref().is_some_and(|p| p.image_type == nv_process::params::ImageType::Kodachrome);
         // Kodachrome's dyes block infrared, so the plane cannot show its dust.
-        let usable = (has_ir && !kodachrome) || software;
+        let usable = has_ir || software || kodachrome;
         for r in [
             imp.dust_mode_row.borrow().as_ref().map(|r| r.upcast_ref::<gtk::Widget>().clone()),
             imp.dust_detection_row.borrow().as_ref().map(|r| r.upcast_ref::<gtk::Widget>().clone()),
@@ -123,11 +123,11 @@ impl Window {
             r.set_sensitive(usable);
         }
         if let Some(n) = imp.dust_note_row.borrow().as_ref() {
-            n.set_subtitle(if kodachrome { tr("Kodachrome blocks infrared like the picture, so use the software method") } else { tr("This scan has no infrared plane") });
+            n.set_subtitle(if kodachrome { tr("Kodachrome blocks infrared. Dust detection uses software.") } else { tr("This scan has no infrared plane") });
             n.set_visible((!has_ir || kodachrome) && !software);
         }
         if let Some(d) = imp.dust_defect_row.borrow().as_ref() {
-            d.set_visible(software);
+            d.set_visible(software || kodachrome);
         }
     }
 
@@ -197,6 +197,7 @@ impl Window {
 
     pub(super) fn set_scope(&self, scope: imp::Scope) {
         self.imp().scope.set(scope);
+        self.sync_comparison();
     }
 
     // ── Roll analysis ─────────────────────────────────────────────────────────

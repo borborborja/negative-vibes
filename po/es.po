@@ -1,7 +1,7 @@
 # Negative Vibes · es
 msgid ""
 msgstr ""
-"Project-Id-Version: negative-vibes 0.2.0\n"
+"Project-Id-Version: negative-vibes 0.3.0\n"
 "PO-Revision-Date: 2026-12-24 00:00+0000\n"
 "Last-Translator: Negative Vibes contributors\n"
 "Language-Team: es\n"
@@ -98,6 +98,9 @@ msgstr "Ajustes copiados. Selecciona los fotogramas de destino y pega los ajuste
 msgid "Advanced"
 msgstr "Avanzado"
 
+msgid "After"
+msgstr "Después"
+
 msgid "After Scanning"
 msgstr "Después de escanear"
 
@@ -121,6 +124,9 @@ msgstr "Todos los fotogramas escaneados"
 
 msgid "All files"
 msgstr "Todos los archivos"
+
+msgid "All scanned"
+msgstr "Todos los escaneados"
 
 msgid "Allow an unencrypted connection"
 msgstr "Permitir una conexión sin cifrar"
@@ -149,11 +155,23 @@ msgstr "Apariencia"
 msgid "Apply"
 msgstr "Aplicar"
 
+msgid "Apply IR correction"
+msgstr "Aplicar corrección IR"
+
+msgid "Apply dust removal"
+msgstr "Eliminar el polvo"
+
+msgid "Apply dust removal where available."
+msgstr "Limpia el polvo de las fotos que lo admitan."
+
 msgid "Apply to"
 msgstr "Aplicar a"
 
 msgid "Archive"
 msgstr "Archivo"
+
+msgid "As edited"
+msgstr "Según la edición"
 
 msgid "Auto"
 msgstr "Automático"
@@ -185,6 +203,9 @@ msgstr "Base"
 msgid "Batch Code Printed on the Slide (like T100926)"
 msgstr "Código de lote impreso en la diapositiva (p. ej., T100926)"
 
+msgid "Before"
+msgstr "Antes"
+
 msgid "Between the infrared and the colour of one scan"
 msgstr "Entre el infrarrojo y el color del mismo escaneo"
 
@@ -211,6 +232,9 @@ msgstr "Filtro azul"
 
 msgid "Both"
 msgstr "Ambos"
+
+msgid "Both versions"
+msgstr "Ambas versiones"
 
 msgid "Bright"
 msgstr "Claro"
@@ -389,6 +413,9 @@ msgstr "Negativo en color"
 msgid "Colour scan running"
 msgstr "Escaneando en color"
 
+msgid "Compare before and after dust removal"
+msgstr "Comparar antes y después de la limpieza"
+
 msgid "Compression"
 msgstr "Compresión"
 
@@ -406,6 +433,12 @@ msgstr "Conectar a Immich"
 
 msgid "Connect to your server and choose an album"
 msgstr "Conecta con tu servidor y elige un álbum"
+
+msgid "Connected for this session."
+msgstr "Conectado durante esta sesión."
+
+msgid "Connected. Sign-in saved in the system keyring."
+msgstr "Conectado. Se ha guardado el acceso en el depósito de claves del sistema."
 
 msgid "Connecting to Immich…"
 msgstr "Conectando a Immich…"
@@ -427,6 +460,12 @@ msgstr "Derechos de autor"
 
 msgid "Correct"
 msgstr "Corregir"
+
+msgid "Correct selection"
+msgstr "Corregir la selección"
+
+msgid "Correct the roll"
+msgstr "Corregir el carrete"
 
 msgid "Could not analyse the roll"
 msgstr "No se ha podido analizar el carrete"
@@ -514,6 +553,9 @@ msgstr "Cian"
 
 msgid "DNG (the raw scan)"
 msgstr "DNG (escaneo original)"
+
+msgid "DNG always contains the unprocessed scan."
+msgstr "El DNG siempre guarda la captura sin procesar."
 
 msgid "Dark"
 msgstr "Oscuro"
@@ -623,8 +665,17 @@ msgstr "Marcas de polvo"
 msgid "Dust and Scratches"
 msgstr "Polvo y arañazos"
 
+msgid "Dust correction off"
+msgstr "Corrección de polvo desactivada"
+
+msgid "Dust correction on"
+msgstr "Corrección de polvo activada"
+
 msgid "Dust on the film is dark in the scan"
 msgstr "El polvo sobre la película aparece oscuro en el escaneo"
+
+msgid "Dust removal and originals"
+msgstr "Limpieza de polvo y originales"
 
 msgid "Dust removal is off: turn it on in the Detail page to see the masks work"
 msgstr "Activa la limpieza de polvo en «Detalle» para ver el efecto de las máscaras"
@@ -857,6 +908,9 @@ msgstr "Perfil creado con una carta IT8 para diapositivas. Los carretes nuevos u
 msgid "From the open scan of film base and a step wedge"
 msgstr "Con el escaneo abierto de la base de película y la cuña de grises"
 
+msgid "Full, unedited TIFF with the infrared channel if captured."
+msgstr "TIFF completo sin editar, con el canal IR si se capturó."
+
 msgid "Full-quality view of what is on screen, at 1:1 or more"
 msgstr "Ver a máxima calidad con una ampliación del 100 % o superior"
 
@@ -883,6 +937,9 @@ msgstr "Google Fotos"
 
 msgid "Grain, Noise and Local Contrast"
 msgstr "Grano, ruido y contraste local"
+
+msgid "Grayscale PNG. White shows the repair areas, even if correction is off."
+msgstr "PNG en escala de grises. El blanco marca las zonas que se repararían, incluso con la corrección desactivada."
 
 msgid "Green"
 msgstr "Verde"
@@ -922,6 +979,9 @@ msgstr "Un valor más alto detecta marcas pequeñas y tenues"
 
 msgid "Highest resolution, 16-bit TIFF in Adobe RGB, plus the raw scan"
 msgstr "Máxima resolución en TIFF de 16 bits con Adobe RGB y el original"
+
+msgid "Highlight the areas to repair without changing the export"
+msgstr "Resaltar las zonas que se corregirían sin cambiar la exportación"
 
 msgid "Highlights"
 msgstr "Luces"
@@ -1040,6 +1100,9 @@ msgstr "JPEG en sRGB, lado largo de 3000 píxeles"
 msgid "Keep"
 msgstr "Conservar"
 
+msgid "Keep all edits except dust removal."
+msgstr "Conserva todos los ajustes salvo la limpieza de polvo."
+
 msgid "Keep each photo’s setting"
 msgstr "Conservar la opción de cada foto"
 
@@ -1063,6 +1126,9 @@ msgstr "Diapositiva Kodachrome"
 
 msgid "Kodachrome blocks infrared like the picture, so use the software method"
 msgstr "Kodachrome bloquea el infrarrojo. Usa el método por software."
+
+msgid "Kodachrome blocks infrared. Dust detection uses software."
+msgstr "Kodachrome bloquea los infrarrojos. El polvo se detecta por software."
 
 msgid "Kodachrome slide"
 msgstr "Diapositiva Kodachrome"
@@ -1175,6 +1241,9 @@ msgstr "Marcar"
 msgid "Mark Colour"
 msgstr "Color de las marcas"
 
+msgid "Mask"
+msgstr "Máscara"
+
 msgid "Masks"
 msgstr "Máscaras"
 
@@ -1277,6 +1346,9 @@ msgstr "Fotograma siguiente"
 msgid "No available scanners found. Check the connection and try again."
 msgstr "No se ha encontrado ningún escáner disponible. Comprueba la conexión e inténtalo de nuevo."
 
+msgid "No dust detection for these frames."
+msgstr "Estos fotogramas no tienen detección de polvo."
+
 msgid "No frame has been scanned yet"
 msgstr "Aún no se ha escaneado ningún fotograma"
 
@@ -1349,6 +1421,9 @@ msgstr "Un canal de gris para película en blanco y negro"
 msgid "Only changed fields are applied. Mixed values are shown as empty."
 msgstr "Solo se aplicarán los campos modificados. Los campos con valores distintos aparecen vacíos."
 
+msgid "Only for this export. Only the main photo is sent to online services."
+msgstr "Estos ajustes se aplican a este lote. Si activas el envío, solo se subirá la foto principal."
+
 msgid "Only for this export. The local file is always kept."
 msgstr "Solo para esta exportación. Siempre se conserva el archivo local."
 
@@ -1409,6 +1484,9 @@ msgstr "Salida"
 msgid "Output Folder"
 msgstr "Carpeta de salida"
 
+msgid "PNG for {available} of {total} photos with dust detection."
+msgstr "Se guardará un PNG para cada foto con detección de polvo ({available} de {total})."
+
 msgid "Paint over a mask stroke to remove it"
 msgstr "Pinta sobre un trazo de la máscara para eliminarlo"
 
@@ -1450,6 +1528,9 @@ msgstr "El 100 % corresponde a la medición. Un valor mayor acentúa el grano."
 
 msgid "Percent…"
 msgstr "Porcentaje…"
+
+msgid "Photo version"
+msgstr "Versión de la foto"
 
 msgid "Photographer"
 msgstr "Fotógrafo"
@@ -1540,6 +1621,12 @@ msgstr "Previsualizar la película (Ctrl+R)"
 
 msgid "Preview the film first"
 msgstr "Primero genera una vista previa de la película"
+
+msgid "Preview with dust removal (Ctrl+B)"
+msgstr "Ver la foto con el polvo corregido (Ctrl+B)"
+
+msgid "Preview without dust removal (Ctrl+B)"
+msgstr "Ver la foto sin limpiar el polvo (Ctrl+B)"
 
 msgid "Previewed"
 msgstr "Vista previa lista"
@@ -1646,6 +1733,9 @@ msgstr "Renombrar el fotograma"
 msgid "Replace photo-specific values only for the fields you change here."
 msgstr "Sustituye los valores de cada foto solo en los campos que cambies aquí."
 
+msgid "Requires an infrared scan or software detection."
+msgstr "Requiere un escaneo con infrarrojos o detección por software."
+
 msgid "Reset"
 msgstr "Restablecer"
 
@@ -1732,6 +1822,18 @@ msgstr "Guardar y crear"
 
 msgid "Save changes"
 msgstr "Guardar cambios"
+
+msgid "Save dust mask"
+msgstr "Guardar máscara de polvo"
+
+msgid "Save original scan"
+msgstr "Guardar escaneo original"
+
+msgid "Save the corrected photo and a local copy without dust removal."
+msgstr "Guarda la foto corregida y una copia local sin limpiar."
+
+msgid "Save this choice for future exports. The original scan and mask are kept either way."
+msgstr "Guardar esta elección para las próximas exportaciones. Se conservan el original y la máscara."
 
 msgid "Save this roll and start another (Ctrl+N)"
 msgstr "Guardar este carrete y empezar otro (Ctrl+N)"
@@ -2177,6 +2279,9 @@ msgstr "Reintentar"
 msgid "Try the upload again"
 msgstr "Reintentar la subida"
 
+msgid "Turn off to start new rolls without dust removal. You can still capture infrared and use the mask later."
+msgstr "Desactívala para empezar los carretes sin limpiar el polvo. Podrás capturar infrarrojos y usar la máscara más tarde."
+
 msgid "Turn the picture"
 msgstr "Girar la imagen"
 
@@ -2231,6 +2336,9 @@ msgstr "Volver a los valores del carrete"
 msgid "Use the Protect, Heal and Unmask tools in the bottom bar. Protect keeps dust removal off fine detail; Heal repairs where you paint."
 msgstr "Usa las herramientas de la barra inferior. «Proteger» conserva el detalle fino, «Reparar» corrige donde pintes y «Borrar máscara» elimina trazos."
 
+msgid "Use the correction saved for each photo."
+msgstr "Usa la corrección guardada en cada foto."
+
 msgid "Use the final Immich server address. Redirects are disabled."
 msgstr "Usa la dirección final de Immich. Las redirecciones están desactivadas."
 
@@ -2254,6 +2362,9 @@ msgstr "Espera a que termine la exportación o la subida antes de cerrar."
 
 msgid "Wait for the current scan, import or analysis to finish"
 msgstr "Espera a que termine el escaneo, la importación o el análisis en curso"
+
+msgid "Wait for the upload to finish before changing accounts."
+msgstr "Espera a que termine el envío para cambiar de cuenta."
 
 msgid "Wait for the upload to finish before disconnecting."
 msgstr "Espera a que termine la subida para desconectarte."

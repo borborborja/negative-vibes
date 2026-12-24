@@ -45,6 +45,8 @@ pub(crate) mod imp {
         pub contrast_row: RefCell<Option<adw::SpinRow>>,
         pub cast_row: RefCell<Option<adw::SpinRow>>,
         pub dust_mode_row: RefCell<Option<adw::ComboRow>>,
+        pub comparison: std::cell::OnceCell<super::comparison::Comparison>,
+        pub comparison_cache: RefCell<super::render::ComparisonCache>,
         pub dust_detection_row: RefCell<Option<adw::SpinRow>>,
         pub dust_note_row: RefCell<Option<adw::ActionRow>>,
         pub brush_row: RefCell<Option<adw::SpinRow>>,
@@ -346,6 +348,7 @@ mod calibrate_ui;
 mod chrome;
 pub use chrome::{print_min_widths, print_wide_widgets};
 mod colour_ui;
+mod comparison;
 mod export;
 mod export_dialog;
 mod film_ui;
@@ -653,6 +656,8 @@ impl Window {
         viewport_overlay.set_vexpand(true);
         *self.imp().loupe_frame.borrow_mut() = Some(loupe);
         canvas_box.append(&viewport_overlay);
+        let comparison = self.build_comparison();
+        canvas_box.append(&comparison);
 
         let main_stack = gtk::Stack::new();
         main_stack.set_hhomogeneous(false);
@@ -838,6 +843,20 @@ impl Window {
                 }
             }
             if tiny {
+                rule.add_setter(&comparison, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
+                rule.add_setter(&comparison, "spacing", Some(&4i32.to_value()));
+                // Long labels in the header would force the entire canvas
+                // wider than its viewport, clipping the comparison below it.
+                let (preview, scan) = (preview_btn.clone(), scan_btn.clone());
+                rule.connect_apply(move |_| {
+                    preview.set_icon_name("view-reveal-symbolic");
+                    scan.set_icon_name("scanner-symbolic");
+                });
+                let (preview, scan) = (preview_btn.clone(), scan_btn.clone());
+                rule.connect_unapply(move |_| {
+                    preview.set_label(tr("Preview"));
+                    scan.set_label(tr("Scan"));
+                });
                 for w in [inspector_btn.upcast_ref::<gtk::Widget>(), compact_new.upcast_ref()] {
                     rule.add_setter(w, "visible", Some(&false.to_value()));
                 }
@@ -855,6 +874,7 @@ impl Window {
             b.connect_toggled(move |b| {
                 if let (true, Some(win)) = (b.is_active(), weak.upgrade()) {
                     win.imp().canvas_tool.set(tool);
+                    win.queue_overlay();
                 }
             });
         }
@@ -2858,6 +2878,7 @@ impl Window {
     // ── Film base auto-estimation ─────────────────────────────────────────────
     // ── Canvas ────────────────────────────────────────────────────────────────
     fn refresh_canvas(&self) {
+        self.sync_comparison();
         self.schedule_loupe();
         self.schedule_hq();
         // A finished scan renders from the proxy, in the background.

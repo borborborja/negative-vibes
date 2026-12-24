@@ -47,6 +47,13 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.3.0" date="2026-12-24">
+      <description>
+        <p>Compare a scan before and after dust removal, inspect the mask and choose which version to keep. Export both versions, the original TIFF and a separate mask. Configure Immich in Preferences.</p>
+        <p xml:lang="es">Compara la foto antes y después de limpiar el polvo, revisa la máscara y elige qué versión conservar. Exporta ambas versiones, el TIFF original y la máscara por separado. Configura Immich en Preferencias.</p>
+        <p xml:lang="ca">Compara la foto abans i després d’eliminar la pols, revisa la màscara i tria quina versió vols conservar. Exporta totes dues versions, el TIFF original i la màscara per separat. Configura l’Immich a les preferències.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-24">
       <description>
         <p>Save and name rolls, edit selected frames while scanning, manage metadata and export to Immich. Adds Spanish and Catalan and a separate infrared pass for compatible Genesys scanners.</p>

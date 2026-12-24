@@ -35,7 +35,7 @@ Ordenadas por utilidad para un escáner de avance manual. Son propuestas para va
 |---|---|---|
 | 1 | Biblioteca de carretes recientes con miniatura y última edición | Reabrir un carrete por nombre sin buscar su carpeta. |
 | 2 | Hoja de contactos con filtros de estado y puntuación | Encontrar en una cuadrícula las fotos pendientes de un carrete de 36. |
-| 3 | Comparador antes y después, con zoom sincronizado | Revisar exposición y limpieza al 100 % sin perder el punto elegido. |
+| 3 | Comparador antes y después, con zoom sincronizado | Desde 0.3.0 puedes revisar la limpieza con **Ctrl+B** y ver la máscara. Queda pendiente comparar la exposición. |
 | 4 | Comprobación de enfoque y estabilidad del portanegativos | Comparar la nitidez de dos pasadas de una misma foto y localizar el borde peor enfocado. |
 | 5 | Vista de registro RGB e infrarrojo | Superponer las dos capturas y ajustar la compensación por escáner. |
 | 6 | Aviso de altas luces y sombras recortadas por canal | Poder detectar una captura saturada antes de mover el portanegativos. |

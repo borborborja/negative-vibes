@@ -141,6 +141,9 @@ impl Window {
             settings.export = prefs.export.clone();
             settings.resolution_dpi = Some(if automatic { self.imp().scan_dpi.get() } else { prefs.scan_dpi });
             settings.with_ir = Some(if automatic { self.imp().with_ir.get() } else { prefs.scan_ir });
+            if !prefs.correct_ir {
+                settings.process.dust_mode = Some(nv_process::DustMode::Off);
+            }
             settings.samples = Some(if automatic { self.imp().samples.get() } else { prefs.samples });
             settings.long_exposure = if automatic { self.imp().long_exposure.get() } else { prefs.long_exposure };
             if let Some(profile) = prefs.scanner_profile.as_deref().and_then(|n| nv_calibrate::load_profile(n).ok()) {

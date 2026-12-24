@@ -2,10 +2,12 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="dust" xml:lang="es">
   <info>
     <link type="guide" xref="index" group="develop"/>
-    <revision pkgversion="0.2.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.3.0" date="2026-12-24" status="final"/>
     <desc>Elige la detección por infrarrojos o por software.</desc>
   </info>
   <title>Polvo y arañazos</title>
-  <p>En <gui>Escáner</gui> activa <gui>Capturar infrarrojos</gui> antes de digitalizar si el controlador lo permite. Después abre <gui>Detalle</gui> y revisa las marcas antes de aplicar la corrección.</p>
+  <p>En <gui>Escáner</gui> activa <gui>Capturar infrarrojos</gui> antes del escaneo definitivo si el controlador lo permite. Debajo de la foto, usa <gui>Antes</gui> y <gui>Después</gui> o pulsa <key>Ctrl+B</key> para comparar con el mismo zoom. <gui>Máscara</gui> resalta las zonas que se repararían. Puedes alternar las vistas sin cambiar el resultado guardado.</p>
+  <p>Desmarca <gui>Aplicar corrección IR</gui> para conservar la foto sin limpiar. Se mantienen los demás ajustes, la captura, el canal infrarrojo y los trazos del pincel. Puedes deshacer la elección o volver a activarla en cualquier momento. Si ya se había exportado una copia automática, vuelve a <link xref="export">exportar</link> para obtener la nueva versión.</p>
+  <p>En <gui>Detalle</gui> puedes cambiar la sensibilidad de la detección. La lupa permite revisar una zona a tamaño real.</p>
   <p>Para película de plata, Kodachrome o un archivo sin canal infrarrojo, usa la detección por software. Empieza con poca sensibilidad para conservar la textura. En el menú inferior puedes proteger un detalle, reparar una mota o retirar una máscara.</p>
 </page>

@@ -273,6 +273,8 @@ impl Window {
         *imp.scan_buf.borrow_mut() = None;
         imp.scan_dims.set(None);
         *imp.proxy.borrow_mut() = None;
+        imp.comparison_cache.take();
+        self.sync_comparison();
         *imp.histogram.borrow_mut() = None;
         *imp.levels.borrow_mut() = None;
         if let Some(a) = imp.histogram_area.borrow().as_ref() {
@@ -506,7 +508,13 @@ impl Window {
             .borrow()
             .as_ref()
             .is_some_and(|r| r.frames.iter().any(|f| f.index != idx && (f.preview.as_deref() == Some(name) || f.raw.as_ref().is_some_and(|raw| raw.filename == name))));
-        if shared { usual.with_file_name(format!("{}-{name}", glib::uuid_string_random())) } else { usual }
+        // A pending export may still read this scan or copy the original
+        // after rendering. Keep it intact across a re-scan of the same frame.
+        let exporting = self.imp().export_jobs.borrow().iter().any(|job| {
+            use super::export::JobState;
+            matches!(job.state, JobState::Queued | JobState::Running) && job.raw == usual
+        });
+        if shared || exporting { usual.with_file_name(format!("{}-{name}", glib::uuid_string_random())) } else { usual }
     }
 
     /// Persist the reserved preview before unlocking roll changes. The
@@ -855,7 +863,7 @@ impl Window {
                                     channels,
                                     scanned_at: now_iso(),
                                 },
-                                has_ir: false,
+                                has_ir: channels == 4,
                                 width_px: w,
                                 height_px: h,
                             });

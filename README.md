@@ -10,9 +10,31 @@ Esta bifurcación de [Negative Vibes de Christian Schaller](https://github.com/c
 2. Elige la película y pulsa **Vista previa**. Marca el encuadre y pulsa **Escanear**. Puedes editar fotos anteriores mientras se captura la siguiente. En el OpticFilm, espera al aviso para avanzar la tira a mano.
 3. En la columna izquierda, usa **Ctrl+clic** para fotos sueltas o **Mayús+clic** para un intervalo. Con el botón derecho puedes girar, duplicar, copiar o pegar ajustes, editar los metadatos y exportar. Los giros de **Ctrl+←** y **Ctrl+→** afectan a la selección. Los pinceles solo afectan a la imagen visible.
 4. Abre **Metadatos** con **Ctrl+I** y revisa **Aplicar a**. Admite un año, año y mes, fecha completa, descripción, escáner, lugar y coordenadas. Las fechas parciales se guardan en XMP. Para compartir el lugar, activa **Incluir ubicación al exportar**. Puedes ocultar todas las ubicaciones de una exportación sin cambiar el carrete.
-5. Con **Ctrl+E** elige qué fotos exportar. El envío a Immich se activa para cada exportación. Consulta la cola para reintentar un envío. La copia local se conserva.
+5. Configura el servidor y las credenciales en **Preferencias → Immich** (**Ctrl+,**). Si activas **Recordar esta sesión**, el depósito de claves del sistema guarda la clave API o el token. Con **Ctrl+E** eliges las fotos y activas el envío para esa exportación.
 
-**En català** obre **Preferències** i tria **Català** a l’apartat d’idioma. Reinicia l’aplicació. Amb **Ctrl+N** pots anomenar un rodet nou. Amb **Ctrl+I** pots editar les metadades i decidir si vols incloure la ubicació. Prem **F1** per consultar el manual.
+### Comparar la limpieza de polvo
+
+Debajo de la foto, usa **Antes** y **Después** o pulsa **Ctrl+B** para comparar con el mismo zoom. **Máscara** muestra dónde se repararía el polvo. Para conservar la imagen revelada sin limpiar, desmarca **Aplicar corrección IR**. Puedes volver a marcarla o deshacer el cambio con **Ctrl+Z**.
+
+Para empezar así en los carretes nuevos, ve a **Preferencias → Escaneo**, deja activo **Capturar infrarrojos** y desactiva **Aplicar corrección IR**. Si ya se había exportado una foto automáticamente, vuelve a exportarla para obtener la versión elegida.
+
+En **Exportar → Limpieza de polvo y originales** puedes elegir estos archivos para el lote actual.
+
+| Opción | Resultado |
+|---|---|
+| Según la edición | Aplica la decisión guardada en cada fotograma. |
+| Antes o Después | Exporta la foto revelada sin limpieza o con ella. Conserva los demás ajustes. |
+| Ambas versiones | Guarda la foto corregida y otra sin limpiar con el sufijo `-before`. |
+| Guardar escaneo original | Copia el TIFF del carrete sin modificar, con los bordes y el canal IR si existe, en `-original.tif`. |
+| Guardar máscara de polvo | Crea `-mask.png` incluso con la limpieza desactivada. El blanco marca las zonas de reparación. |
+
+Solo la foto principal se envía a Immich o Google Fotos si activas el envío. El DNG se guarda sin revelar. Las fotos sin detección de polvo se exportan sin máscara ni segunda versión.
+
+![Máscara de polvo sobre un negativo de prueba y controles para comparar y elegir la corrección](screenshots/mascara-ir-es.png)
+
+[Opciones de exportación](screenshots/exportar-ir-es.png) · [Credenciales de Immich](screenshots/immich-es.png)
+
+**En català** obre **Preferències** i tria **Català** a l’apartat d’idioma. Reinicia l’aplicació. Amb **Ctrl+N** pots anomenar un rodet nou. Amb **Ctrl+I** pots editar les metadades i decidir si vols incloure la ubicació. Prem **Ctrl+B** per comparar la neteja i desmarca **Aplica la correcció IR** si vols conservar la foto sense netejar. Amb **Ctrl+E** pots desar totes dues versions, l’original i la màscara. Configura el compte a **Preferències → Immich**. Prem **F1** per consultar el manual.
 
 ![Edició conjunta de dues captures de prova amb el rodet i l’histograma visibles](screenshots/seleccio-ca.png)
 
@@ -26,6 +48,8 @@ any film-capable scanner that [SANE](http://www.sane-project.org/) supports.
 The scan is kept exactly as the scanner delivered it (16-bit, linear, with the infrared
 plane when the scanner has one). Everything else is a stack of settings applied on top, so
 you can change your mind about the look at any time and export again.
+
+Press **Ctrl+B** to compare dust removal at the same zoom or choose **Mask** to inspect the repair areas. Clear **Apply IR correction** to keep an uncorrected picture. Under **Preferences → Scanning**, the same switch sets the default for new rolls independently of infrared capture. **Export** can save both developed versions, the full original TIFF and a separate grayscale mask. Only the main output is eligible for upload.
 
 ## Scanner support
 
@@ -160,7 +184,7 @@ for a Flathub release (see the notes there).
 
 ## Immich
 
-Enter the server address including its reverse proxy prefix, if any. The optional trailing `/api` is accepted. Use HTTPS. Plain HTTP needs explicit consent for that server. Redirects are disabled. Log in with your Immich email and password, an API key, or a session token. A password is exchanged for a token and never saved. When requested, the system keyring stores the API key or session token for this server. Select **Saved sign-in** to reuse it.
+Open **Preferences → Immich** and enter the server address including its reverse proxy prefix, if any. The optional trailing `/api` is accepted. Use HTTPS. Plain HTTP needs explicit consent for that server. Redirects are disabled. Log in with your Immich email and password, an API key, or a session token. A password is exchanged for a token and never saved. When requested, the system keyring stores the API key or session token for this server. Select **Saved sign-in** and press **Connect** to reuse it.
 
 The client checks the server version and current user. Grant the key access to the current user, uploads and album listing. Creating, editing and adding to albums or updating asset details requires the matching permissions. See the [Immich API reference](https://api.immich.app/). You can create an album, choose a destination or edit an existing album name and description. The local export is always kept. Existing assets keep their metadata unless you opt in to updates. A retry in the same session reuses the received asset ID after an album or metadata failure.
 

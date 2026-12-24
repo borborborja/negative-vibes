@@ -2,11 +2,13 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="dust">
   <info>
     <link type="guide" xref="index" group="develop"/>
-    <revision pkgversion="0.1.0" date="2026-10-09" status="draft"/>
+    <revision pkgversion="0.3.0" date="2026-12-24" status="final"/>
     <credit type="author"><name>Christian Schaller</name></credit>
     <desc>Use the infrared scan or the picture to find and repair dust.</desc>
   </info>
   <title>Remove dust and scratches</title>
+  <p>Enable <gui>Capture Infrared</gui> before the final scan if your scanner supports it. Under the picture, use <gui>Before</gui> and <gui>After</gui> or press <keyseq><key>Ctrl</key><key>B</key></keyseq> to compare at the same zoom. <gui>Mask</gui> highlights the pixels selected for repair. These views leave your edits and export settings alone.</p>
+  <p>Clear <gui>Apply IR correction</gui> to keep the picture without dust removal. This keeps the other adjustments, the original scan, the infrared channel and your brush strokes. You can undo this choice or change it again. The setting affects future exports. To replace a result you already exported, <link xref="export">export again</link> and choose the file you prefer.</p>
   <p>The <gui>Detail</gui> page of the inspector has <gui>Dust and Scratches</gui>.</p>
   <terms>
     <item><title><gui>Mode</gui></title><p><gui>Off</gui> does nothing. <gui>Correct</gui> repairs what it finds. <gui>Mark</gui> paints what it finds in the colour chosen in the preferences, so that you can see it, without repairing it.</p></item>

@@ -13,9 +13,11 @@ the folders you choose and in the application's own data folder. The application
 system, no analytics or telemetry, and no advertising. We, the developers, receive nothing from it
 and have no server that it talks to.
 
+Extra copies saved alongside a photo stay in your chosen output folder. These include the full scan with any infrared channel, the separate dust mask and the additional uncorrected picture when exporting both versions. Only the primary output is eligible for upload. With both versions selected, that is the corrected picture.
+
 ## Immich and location metadata
 
-When you connect, the application checks the server version and requests your account and albums at the address you provide. Signing in with a password sends it to your Immich server in exchange for a session token. You may instead use an API key or token. The application stores the server address in preferences. If requested, it stores a key or session token in the system keyring. Use HTTPS. An explicitly enabled HTTP connection sends data without transport encryption.
+When you connect, the application checks the server version and requests your account at the address you provide. The album picker requests your albums. Signing in with a password sends it to your Immich server in exchange for a session token. You may instead use an API key or token. Preferences store the server address and whether a sign-in was saved. If requested, the system keyring stores the key or session token. Use HTTPS. An explicitly enabled HTTP connection sends data without transport encryption.
 
 Creating or updating an album sends its title and description. An export goes to Immich only when you choose that destination for the batch. It sends the file, name and upload timestamps, and may send an XMP sidecar, date, description, favourite status, coordinates and album membership. A duplicate may be added to the chosen album. Editing an existing asset’s metadata requires the separate duplicate-update option.
 

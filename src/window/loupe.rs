@@ -87,8 +87,7 @@ impl Window {
 
     fn update_loupe(&self) {
         let imp = self.imp();
-        let (Some(proxy), Some(params), Some((sw, sh))) = (imp.proxy.borrow().clone(), imp.proc_params.borrow().clone(), self.scan_image_size().map(|(w, h)| (w as u32, h as u32)))
-        else {
+        let (Some(proxy), Some(params), Some((sw, sh))) = (imp.proxy.borrow().clone(), self.display_params(), self.scan_image_size().map(|(w, h)| (w as u32, h as u32))) else {
             return;
         };
         // The pointer is on the picture as shown; the scan may be turned.
@@ -228,7 +227,7 @@ impl Window {
             }
         };
         let (Some(proxy), Some(params), Some(scroll), Some((iw, ih))) =
-            (imp.proxy.borrow().clone(), imp.proc_params.borrow().clone(), imp.canvas_scroll.borrow().clone(), self.canvas_image_size())
+            (imp.proxy.borrow().clone(), self.display_params(), imp.canvas_scroll.borrow().clone(), self.canvas_image_size())
         else {
             return hide();
         };
@@ -314,7 +313,8 @@ fn render_block(
         Some((id, p, f)) if id == proxy.id && p == *params => f,
         _ => freeze(proxy, params),
     };
-    let block = Proxy::from_raw_region(&region, 0, 0, region.width as usize, region.effective_height() as usize);
+    // The block alone is not a whole scan. Keep strokes in picture coordinates.
+    let block = Proxy::from_raw_region(&region, 0, 0, region.width as usize, region.effective_height() as usize).placed((rx0 as usize, ry0 as usize), proxy.full);
     let toned = nv_process::render_toned(&block, &frozen);
 
     // Cut the block out of the region that was rendered with context around it.
@@ -339,6 +339,21 @@ mod tests {
 
     fn tulip() -> nv_image::FrameBuf {
         RawReader::read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/plustek8200i/tulip-600.pnm")).unwrap()
+    }
+
+    #[test]
+    fn a_repair_mark_in_the_loupe_stays_at_its_full_picture_position() {
+        let mut raw = nv_image::FrameBuf::new(480, Some(360), 8, 3);
+        raw.append(&[180, 130, 110].repeat(480 * 360));
+        let proxy = Arc::new(Proxy::from_raw(&raw, 50_000));
+        let mut params = default_params_for(&builtin_profiles()[0]);
+        params.dust.mode = DustMode::Mark;
+        params.dust.include.push(nv_process::Stroke { points: vec![[0.75, 0.25]], radius: 0.01 });
+        let crop = raw.crop(280, 10, 160, 160);
+        let (_, w, _, rgb) = render_block(&proxy, &params, None, Some(crop), None, (280, 10, 160, 160), (320, 50, 80, 80), Orientation::IDENTITY, (0, 0)).unwrap();
+        let pixels = rgb.as_chunks::<3>().0;
+        assert_eq!(pixels[40 * w + 40], [255, 0, 255]);
+        assert_ne!(pixels[10 * w + 10], [255, 0, 255]);
     }
 
     /// The loupe's block is the same block of the whole picture, rendered at

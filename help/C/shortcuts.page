@@ -2,7 +2,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="shortcuts">
   <info>
     <link type="guide" xref="index" group="reference"/>
-    <revision pkgversion="0.1.0" date="2026-10-09" status="draft"/>
+    <revision pkgversion="0.3.0" date="2026-12-24" status="final"/>
     <credit type="author"><name>Christian Schaller</name></credit>
     <desc>Every shortcut in one place.</desc>
   </info>
@@ -11,6 +11,7 @@
   <table frame="all" rules="rows">
     <thead><tr><td><p>Shortcut</p></td><td><p>What it does</p></td></tr></thead>
     <tbody>
+      <tr><td><p><keyseq><key>Ctrl</key><key>B</key></keyseq></p></td><td><p>Compare before and after dust removal</p></td></tr>
       <tr><td><p><keyseq><key>Ctrl</key><key>N</key></keyseq></p></td><td><p>New roll</p></td></tr>
       <tr><td><p><key>F2</key></p></td><td><p>Rename a frame</p></td></tr>
       <tr><td><p><keyseq><key>Shift</key><key>F10</key></keyseq></p></td><td><p>Frame actions</p></td></tr>

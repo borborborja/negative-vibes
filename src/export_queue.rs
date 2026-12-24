@@ -9,9 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_channel::{Receiver, Sender};
-use nv_export::{ExportReport, ExportSettings, export_image_full, unique_path};
+use nv_export::{ExportError, ExportFormat, ExportReport, ExportSettings, copy_raw, export_dust_mask, export_image_full, unique_path};
 use nv_gphotos::{Endpoints, OAuthConfig, Tokens};
-use nv_process::{DEFAULT_PROXY_PIXELS, ProcessParams, Proxy, tiles::freeze};
+use nv_process::{DEFAULT_PROXY_PIXELS, DustMode, ProcessParams, Proxy, tiles::freeze};
 
 /// How to send an exported picture to Google Photos.
 #[derive(Debug, Clone)]
@@ -22,6 +22,65 @@ pub struct UploadSpec {
     pub description: String,
     /// The album to put it in: its title, and its id if the roll already has one.
     pub album: Option<(String, Option<String>)>,
+}
+
+/// Choices for this batch only. Never enable extra files or change the
+/// frame's saved correction as a side effect of a later automatic export.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PhotoVersion {
+    #[default]
+    AsEdited,
+    Before,
+    After,
+    Both,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BatchFiles {
+    pub version: PhotoVersion,
+    pub original: bool,
+    pub mask: bool,
+}
+
+enum Companion {
+    Before,
+    Mask,
+    Original,
+}
+
+impl BatchFiles {
+    /// A mixed batch still exports every photo. Only frames with a usable
+    /// detector get a mask or a second version. A DNG is already unprocessed.
+    pub fn for_frame(self, format: ExportFormat, can_detect: bool) -> Self {
+        Self { version: if !can_detect || format == ExportFormat::Dng { PhotoVersion::AsEdited } else { self.version }, mask: self.mask && can_detect, ..self }
+    }
+
+    fn mode(self, saved: DustMode) -> DustMode {
+        match self.version {
+            PhotoVersion::Before => DustMode::Off,
+            PhotoVersion::After | PhotoVersion::Both => DustMode::Correct,
+            // Mark is a diagnostic display, never burn it into the picture.
+            PhotoVersion::AsEdited if saved == DustMode::Mark => DustMode::Off,
+            PhotoVersion::AsEdited => saved,
+        }
+    }
+
+    fn companions(self) -> impl Iterator<Item = Companion> {
+        [(self.version == PhotoVersion::Both).then_some(Companion::Before), self.mask.then_some(Companion::Mask), self.original.then_some(Companion::Original)]
+            .into_iter()
+            .flatten()
+    }
+
+    pub fn names(self, stem: &str, format: ExportFormat) -> Vec<String> {
+        let ext = format.extension();
+        std::iter::once(format!("{stem}.{ext}"))
+            .chain(self.companions().map(|extra| match extra {
+                Companion::Before => format!("{stem}-before.{ext}"),
+                Companion::Mask => format!("{stem}-mask.png"),
+                Companion::Original => format!("{stem}-original.tif"),
+            }))
+            .collect()
+    }
 }
 
 /// One frame to export.
@@ -44,6 +103,7 @@ pub struct ExportJob {
     /// What a DNG says about the picture and its scan.
     pub dng: Option<nv_export::dng::DngInfo>,
     pub settings: ExportSettings,
+    pub files: BatchFiles,
     /// Folder (created if missing) and file name without extension.
     pub dir: PathBuf,
     pub stem: String,
@@ -63,6 +123,7 @@ pub enum ExportEvent {
     Done {
         id: u64,
         report: ExportReport,
+        extras: Vec<PathBuf>,
     },
     Failed {
         id: u64,
@@ -236,11 +297,11 @@ fn worker(rx: Receiver<Cmd>, events: Sender<ExportEvent>, control: Arc<Control>,
         *control.running.lock().unwrap_or_else(|e| e.into_inner()) = None;
         control.cancelled.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
         let uploadable = match (&result, &job.upload) {
-            (Ok(report), Some(spec)) => Some((report.path.clone(), spec.clone())),
+            (Ok((report, _)), Some(spec)) => Some((report.path.clone(), spec.clone())),
             _ => None,
         };
         let event = match result {
-            Ok(report) => ExportEvent::Done { id, report },
+            Ok((report, extras)) => ExportEvent::Done { id, report, extras },
             Err(nv_export::ExportError::Cancelled) => ExportEvent::Cancelled { id },
             Err(e) => ExportEvent::Failed { id, message: e.to_string() },
         };
@@ -251,7 +312,10 @@ fn worker(rx: Receiver<Cmd>, events: Sender<ExportEvent>, control: Arc<Control>,
     }
 }
 
-fn run(job: &ExportJob, events: &Sender<ExportEvent>, cancel: &AtomicBool) -> Result<ExportReport, nv_export::ExportError> {
+fn run(job: &ExportJob, events: &Sender<ExportEvent>, cancel: &AtomicBool) -> Result<(ExportReport, Vec<PathBuf>), ExportError> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(ExportError::Cancelled);
+    }
     let io = |e: String| nv_export::ExportError::Io(std::io::Error::other(e));
     std::fs::create_dir_all(&job.dir)?;
     let raw = nv_store::RawReader::read(&job.raw).map_err(|e| io(format!("could not read the scan: {e}")))?;
@@ -278,9 +342,13 @@ fn run(job: &ExportJob, events: &Sender<ExportEvent>, cancel: &AtomicBool) -> Re
 
     // The measured values are fixed from a reduced copy, as in the editor.
     let proxy = Proxy::from_raw(&raw, DEFAULT_PROXY_PIXELS);
-    let frozen = freeze(&proxy, &params);
+    let files = job.files.for_frame(job.settings.format, params.can_detect_dust(raw.channels == 4));
+    let mode = files.mode(params.dust.mode);
+    // The mask needs registration even when the picture keeps its dust.
+    params.dust.mode = if files.mask { DustMode::Correct } else { mode };
+    let mut frozen = freeze(&proxy, &params);
+    frozen.dust.mode = mode;
 
-    let dest = unique_path(&job.dir, &job.stem, job.settings.format.extension());
     let id = job.id;
     let last = std::cell::Cell::new(-1.0f32);
     let progress = |f: f32| {
@@ -289,7 +357,85 @@ fn run(job: &ExportJob, events: &Sender<ExportEvent>, cancel: &AtomicBool) -> Re
             let _ = events.send_blocking(ExportEvent::Progress { id, fraction: f });
         }
     };
-    export_image_full(&raw, &frozen, job.orientation, job.angle, job.xmp.as_deref(), job.dng.as_ref(), &job.settings, &dest, &progress, cancel)
+    let picture = |params: &ProcessParams, dest: &std::path::Path, progress: &dyn Fn(f32)| {
+        export_image_full(&raw, params, job.orientation, job.angle, job.xmp.as_deref(), job.dng.as_ref(), &job.settings, dest, progress, cancel)
+    };
+    let format = job.settings.format;
+    if files.companions().next().is_none() {
+        let dest = unique_path(&job.dir, &job.stem, format.extension());
+        return picture(&frozen, &dest, &progress).map(|report| (report, vec![]));
+    }
+
+    // Stage a multi-file export next to its destination. A cancelled mask
+    // must not leave the main picture behind or start a cloud transfer.
+    let staging = job.dir.join(format!(".nv-export-{}", glib::uuid_string_random()));
+    std::fs::create_dir(&staging)?;
+    let write = || {
+        let names = files.names(&job.stem, format);
+        let count = names.len() as f32;
+        let mut report = picture(&frozen, &staging.join(&names[0]), &|f| progress(f / count))?;
+        for ((i, name), extra) in names.iter().enumerate().skip(1).zip(files.companions()) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(ExportError::Cancelled);
+            }
+            let dest = staging.join(name);
+            let part = |f| progress((i as f32 + f) / count);
+            match extra {
+                Companion::Before => {
+                    let mut before = frozen.clone();
+                    before.dust.mode = DustMode::Off;
+                    picture(&before, &dest, &part)?;
+                }
+                Companion::Mask => {
+                    export_dust_mask(&raw, &frozen, job.orientation, job.angle, &job.settings, &dest, &part, cancel)?;
+                }
+                Companion::Original => {
+                    // The roll's TIFF includes the full sensor area and the IR plane.
+                    copy_raw(&job.raw, &dest)?;
+                }
+            }
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Err(ExportError::Cancelled);
+        }
+        let mut destinations = reserve_set(job, files)?;
+        for (name, path) in names.iter().zip(&destinations) {
+            if let Err(e) = std::fs::rename(staging.join(name), path) {
+                for reserved in &destinations {
+                    let _ = std::fs::remove_file(reserved);
+                }
+                return Err(e.into());
+            }
+        }
+        progress(1.0);
+        report.path = destinations.remove(0);
+        Ok((report, destinations))
+    };
+    let result = write();
+    let _ = std::fs::remove_dir_all(staging);
+    result
+}
+
+/// Claim one common stem for the whole set. A companion may be the only
+/// collision. Exclusive creation also protects files from another exporter.
+fn reserve_set(job: &ExportJob, files: BatchFiles) -> std::io::Result<Vec<PathBuf>> {
+    'candidate: for n in 1u64.. {
+        let stem = if n == 1 { job.stem.clone() } else { format!("{} ({n})", job.stem) };
+        let paths: Vec<_> = files.names(&stem, job.settings.format).into_iter().map(|name| job.dir.join(name)).collect();
+        for (i, path) in paths.iter().enumerate() {
+            if let Err(e) = std::fs::File::create_new(path) {
+                for prior in &paths[..i] {
+                    let _ = std::fs::remove_file(prior);
+                }
+                if e.kind() != std::io::ErrorKind::AlreadyExists {
+                    return Err(e);
+                }
+                continue 'candidate;
+            }
+        }
+        return Ok(paths);
+    }
+    unreachable!()
 }
 
 #[cfg(test)]
@@ -314,6 +460,7 @@ mod tests {
             xmp: None,
             dng: None,
             settings: ExportSettings { bit_depth: 8, ..Default::default() },
+            files: BatchFiles::default(),
             dir: dir.to_owned(),
             stem: "roll-01".into(),
             upload: None,
@@ -366,6 +513,56 @@ mod tests {
         assert!(events.iter().any(|e| matches!(e, ExportEvent::Progress { id: 1, .. })));
         assert!(dir.join("roll-01.tif").exists() && dir.join("roll-01 (2).tif").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn both_versions_match_single_exports_and_keep_the_original_and_mask_together() {
+        let dir = scratch("companions");
+        std::fs::create_dir_all(&dir).unwrap();
+        let scan = dir.join("scan.tif");
+        let mut raw = nv_image::FrameBuf::new(120, Some(96), 8, 4);
+        let mut pixels = [160, 140, 120, 200].repeat(120 * 96);
+        pixels[(48 * 120 + 60) * 4..][..4].fill(10);
+        raw.append(&pixels);
+        nv_store::RawWriter::write_scan(&raw, &scan).unwrap();
+        let mut job = job(1, &dir, scan.clone());
+        job.params.dust.mode = DustMode::Off;
+        job.params.dust.include.push(nv_process::Stroke { points: vec![[0.5, 0.5]], radius: 0.03 });
+        job.files = BatchFiles { version: PhotoVersion::Both, original: true, mask: true };
+        let occupied = dir.join("roll-01-mask.png");
+        std::fs::write(&occupied, b"saved mask").unwrap();
+        let (tx, _) = async_channel::unbounded();
+        let cancel = AtomicBool::new(false);
+        let (after, extras) = run(&job, &tx, &cancel).unwrap();
+        assert_eq!(after.path, dir.join("roll-01 (2).tif"));
+        assert_eq!(extras, ["before.tif", "mask.png", "original.tif"].map(|suffix| dir.join(format!("roll-01 (2)-{suffix}"))));
+        assert_eq!(std::fs::read(&occupied).unwrap(), b"saved mask");
+        assert!(!dir.join("roll-01.tif").exists() && !dir.join("roll-01-before.tif").exists());
+        let bytes = |path: &std::path::Path| std::fs::read(path).unwrap();
+        assert!(bytes(&extras[2]) == bytes(&scan));
+        assert!(bytes(&extras[1]).starts_with(b"\x89PNG"));
+        assert!(bytes(&extras[0]) != bytes(&after.path));
+        for (version, mode, expected) in [
+            (PhotoVersion::AsEdited, DustMode::Off, &extras[0]),
+            (PhotoVersion::AsEdited, DustMode::Mark, &extras[0]),
+            (PhotoVersion::Before, DustMode::Correct, &extras[0]),
+            (PhotoVersion::After, DustMode::Off, &after.path),
+        ] {
+            job.params.dust.mode = mode;
+            job.files = BatchFiles { version, ..Default::default() };
+            let (one, extras) = run(&job, &tx, &cancel).unwrap();
+            assert!(extras.is_empty() && bytes(&one.path) == bytes(expected), "{version:?} / {mode:?}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_mixed_batch_skips_missing_masks_and_does_not_duplicate_a_dng() {
+        let batch = BatchFiles { version: PhotoVersion::Both, original: true, mask: true };
+        let rgb = batch.for_frame(ExportFormat::Jpeg, false);
+        assert_eq!(rgb.names("rgb", ExportFormat::Jpeg), ["rgb.jpg", "rgb-original.tif"]);
+        let dng = batch.for_frame(ExportFormat::Dng, true);
+        assert_eq!(dng.names("raw", ExportFormat::Dng), ["raw.dng", "raw-mask.png", "raw-original.tif"]);
     }
 
     /// The scanner's window is larger than the hole in the holder, so what it

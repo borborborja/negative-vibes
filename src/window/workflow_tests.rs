@@ -3,6 +3,7 @@
 use super::*;
 use std::time::{Duration, Instant};
 
+#[track_caller]
 fn wait_for(ready: impl Fn() -> bool) {
     let start = Instant::now();
     while !ready() {
@@ -40,16 +41,18 @@ fn edit_selection_during_scan_and_switch_rolls() {
     for name in ["preview", "scan", "cancel-scan"] {
         app.add_action(&gio::SimpleAction::new(name, None));
     }
+    let dir = std::env::temp_dir().join(format!("nv-window-{}", glib::uuid_string_random()));
+    crate::prefs::TEST_PATH.set(dir.join("preferences.json")).unwrap();
     let win = Window::new(&app);
     let imp = win.imp();
     imp.scan_state.replace(imp::ScanUiState::Ready { device_name: "test:0".into() });
     imp.prefs.borrow_mut().completion_sound = false;
     imp.google_token_checked.set(true);
-    let dir = std::env::temp_dir().join(format!("nv-window-{}", glib::uuid_string_random()));
     assert!(win.create_named_roll(&dir, "Estiu", false));
     let old = imp.roll_root.borrow().clone().unwrap();
     imp.roll.borrow_mut().as_mut().unwrap().settings.export.after_scan = false;
     win.present();
+    wait_for(|| win.is_mapped() && win.width() > 0);
     imp.scanner_name.replace("Plustek OpticFilm 8200i".into());
     snapshot(&win, "start");
     imp.image_type_row.borrow().as_ref().unwrap().set_selected(1);
@@ -112,6 +115,8 @@ fn edit_selection_during_scan_and_switch_rolls() {
     imp.roll.borrow_mut().as_mut().unwrap().settings.export.folder = Some(dir.join("exports"));
     imp.prefs.borrow_mut().open_after_export = false;
     win.queue_export(&[1, 2]);
+    let source = win.frame_source(1).unwrap().path;
+    assert_ne!(win.capture_path(source.clone(), 1), source, "a re-scan cannot replace a queued original");
     assert!(win.create_named_roll(&dir, "Estiu", false));
     wait_for(|| imp.export_jobs.borrow().iter().all(|job| matches!(job.state, super::export::JobState::Done(_))));
     assert_eq!(RollStore::open(&old).unwrap().exports().len(), 2);
@@ -171,6 +176,9 @@ fn edit_selection_during_scan_and_switch_rolls() {
     assert!(imp.canvas_picture.borrow().as_ref().unwrap().paintable().is_some());
     assert!(imp.last_rgb.borrow().2.len() > 300_000);
     snapshot(&win, "tulipes");
+    check_dust_comparison(&win, &dir);
+    check_ir_scan_default(&win, &dir);
+    check_immich_credentials(&win);
     win.close();
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -303,7 +311,7 @@ fn check_immich_queue(win: &Window) {
     imp.immich_client.replace(Some(client));
     imp.immich_album.replace(Some(serde_json::from_str(ALBUM).unwrap()));
     let destination = win.immich_destination(true, false).unwrap();
-    win.queue_destinations(&[3], Some(destination), true);
+    win.queue_destinations(&[3], Some(destination), true, crate::export_queue::BatchFiles { original: true, ..Default::default() });
     assert!(win.exports_active());
     let state = || imp.export_jobs.borrow().last().unwrap().immich.as_ref().unwrap().state.clone();
     wait_for(|| matches!(state(), State::Failed(_)));
@@ -312,7 +320,10 @@ fn check_immich_queue(win: &Window) {
     find(&list, &|b: &gtk::Button| b.tooltip_text().as_deref() == Some(tr("Retry Immich upload"))).unwrap().emit_clicked();
     wait_for(|| !win.exports_active());
     assert!(matches!(state(), State::Done { duplicate: false }));
+    assert_eq!(imp.export_jobs.borrow().last().unwrap().extras.len(), 1);
     let requests = requests.join().unwrap();
+    assert_eq!(requests.iter().filter(|r| r.starts_with("POST /photos/api/assets ")).count(), 1);
+    assert!(!requests[2].contains("-original.tif"));
     assert!(requests[2].contains("El primer carrete") && requests[2].contains("1987-06"));
     assert!(requests[2].contains("Plustek OpticFilm 8200i"));
     assert!(!requests[2].contains("Pont de Pedra") && !requests[2].contains("GPSLatitude"));
@@ -332,8 +343,10 @@ fn check_context_menu(win: &Window) {
     let was_visible = split.shows_sidebar();
     split.set_show_sidebar(true);
     let list = imp.frame_list.borrow().clone().unwrap();
+    // Let the split view finish opening on small displays. A pending
+    // thumbnail update may replace the row before its first allocation.
+    wait_for(|| list.row_at_index(0).is_some_and(|row| row.is_mapped() && row.height() > 0));
     let row = list.row_at_index(0).unwrap();
-    wait_for(|| row.is_mapped() && row.height() > 0);
     let click = list
         .observe_controllers()
         .iter::<glib::Object>()
@@ -400,4 +413,233 @@ fn check_scanner_picker(win: &Window) {
     assert_eq!(win.scan_dpi(), 3600);
     assert_eq!(win.preview_dpi(), 900);
     assert!(win.imp().manual_advance.get() && win.imp().device_ir.get());
+}
+
+fn check_dust_comparison(win: &Window, dir: &std::path::Path) {
+    use nv_process::DustMode;
+    let imp = win.imp();
+    let settled = || win.has_image() && !imp.render_busy.get() && !imp.last_rgb.borrow().2.is_empty();
+    win.select_frame(1);
+    wait_for(settled);
+    let path = win.frame_source(1).unwrap().path;
+    let raw = std::fs::read(&path).unwrap();
+    let view = |key| find(win, &|b: &gtk::ToggleButton| b.label().as_deref() == Some(tr(key))).unwrap();
+    let (before, after, mask) = (view("Before"), view("After"), view("Mask"));
+    let apply = find(win, &|b: &gtk::CheckButton| b.label().as_deref() == Some(tr("Apply IR correction"))).unwrap();
+    assert!(after.is_mapped() && after.is_active() && apply.is_active());
+    let corrected = imp.last_rgb.borrow().2.clone();
+    let history = imp.history.borrow().clone();
+    snapshot(win, "ir-after");
+    win.set_zoom(Some(1.0));
+    gio::prelude::ActionGroupExt::activate_action(win, "compare-dust", None);
+    wait_for(settled);
+    assert!(before.is_active());
+    let original = imp.last_rgb.borrow().2.clone();
+    assert_ne!(original.iter().zip(&corrected).filter(|(a, b)| a != b).count(), 0);
+    snapshot(win, "ir-before");
+    mask.set_active(true);
+    wait_for(settled);
+    assert_eq!(win.display_params().unwrap().dust.mode, DustMode::Mark);
+    assert!(imp.last_rgb.borrow().2.as_chunks::<3>().0.contains(&[255, 0, 255]));
+    snapshot(win, "ir-mask");
+    assert_eq!(imp.zoom.get(), Some(1.0));
+    assert_eq!(*imp.history.borrow(), history);
+    assert_eq!(win.effective_params(1).dust.mode, DustMode::Correct);
+    if std::env::var_os("NV_UI_SNAPSHOTS").is_some() {
+        let size = win.default_size();
+        win.set_default_size(420, 720);
+        snapshot(win, "ir-narrow");
+        let check = apply.compute_bounds(win).unwrap();
+        assert!(check.y() > mask.compute_bounds(win).unwrap().y());
+        assert!(check.x() >= 0.0 && check.x() + check.width() <= win.width() as f32);
+        win.set_default_size(size.0, size.1);
+    }
+    after.set_active(true);
+    assert!(imp.last_rgb.borrow().2 == corrected, "return to a cached comparison");
+    apply.set_active(false);
+    assert!(before.is_active() && imp.last_rgb.borrow().2 == original);
+    assert_eq!(win.effective_params(1).dust.mode, DustMode::Off);
+    assert_eq!(win.effective_params(2).dust.mode, DustMode::Correct);
+    win.do_undo();
+    assert!(apply.is_active() && after.is_active());
+    win.do_redo();
+    assert!(!apply.is_active() && before.is_active());
+    win.set_zoom(None);
+    mask.set_active(true);
+    win.select_frame(2);
+    wait_for(settled);
+    assert!(!mask.is_mapped());
+    assert_eq!(win.display_params().unwrap().dust.mode, DustMode::Correct);
+    let root = imp.roll_root.borrow().clone().unwrap();
+    win.open_roll_at(&root);
+    wait_for(settled);
+    assert_eq!(win.selected(), Some(1));
+    assert!(before.is_active() && !apply.is_active());
+    assert_eq!(win.effective_params(1).dust.mode, DustMode::Off);
+    mask.set_active(true);
+    let folder = dir.join("ir-exports");
+    imp.roll.borrow_mut().as_mut().unwrap().settings.export.folder = Some(folder.clone());
+    let dialog = show_dialog(win, "export");
+    let switch = |key| find(&dialog, &|r: &adw::SwitchRow| r.title() == tr(key)).unwrap();
+    let version = find(&dialog, &|r: &adw::ComboRow| r.title() == tr("Photo version")).unwrap();
+    assert_eq!(version.selected(), 0);
+    assert_eq!(version.subtitle().as_deref(), Some(tr("Dust correction off")));
+    version.set_selected(3);
+    switch("Save original scan").set_active(true);
+    switch("Save dust mask").set_active(true);
+    snapshot(&dialog, "ir-export");
+    find(&dialog, &|b: &gtk::Button| b.label().as_deref() == Some(tr("Export"))).unwrap().emit_clicked();
+    wait_for(|| !win.exports_active());
+    let jobs = imp.export_jobs.borrow();
+    let job = jobs.last().unwrap();
+    assert!(matches!(job.state, super::export::JobState::Done(_)), "{:?}", job.state);
+    assert_eq!(job.extras.len(), 3);
+    assert!(folder.join("Tulipes-01-before.tif").is_file() && folder.join("Tulipes-01-mask.png").is_file());
+    assert!(std::fs::read(folder.join("Tulipes-01-original.tif")).unwrap() == raw);
+    assert!(std::fs::read(path).unwrap() == raw);
+    assert_eq!(win.effective_params(1).dust.mode, DustMode::Off);
+    drop(jobs);
+    let dialog = show_dialog(win, "export");
+    assert!(!find(&dialog, &|r: &adw::SwitchRow| r.title() == tr("Save dust mask")).unwrap().is_active());
+    let frames = find(&dialog, &|r: &adw::ComboRow| r.title() == tr("Frames")).unwrap();
+    frames.set_selected(1);
+    let save_mask = find(&dialog, &|r: &adw::SwitchRow| r.title() == tr("Save dust mask")).unwrap();
+    assert!(save_mask.is_sensitive());
+    assert_eq!(save_mask.subtitle().as_deref(), Some(tr_format!("PNG for {available} of {total} photos with dust detection.", available = 1, total = 2).as_str()));
+    let version = find(&dialog, &|r: &adw::ComboRow| r.title() == tr("Photo version")).unwrap();
+    version.set_selected(3);
+    find(&dialog, &|r: &adw::ComboRow| r.title() == tr("Format")).unwrap().set_selected(3);
+    assert!(!version.is_sensitive() && version.selected() == 0 && save_mask.is_sensitive());
+    dialog.close();
+}
+
+fn check_ir_scan_default(win: &Window, dir: &std::path::Path) {
+    use nv_process::DustMode;
+    let imp = win.imp();
+    let prefs = show_dialog(win, "preferences").downcast::<adw::PreferencesWindow>().unwrap();
+    let page = find(&prefs, &|p: &adw::PreferencesPage| p.title() == tr("Scanning")).unwrap();
+    prefs.set_visible_page(&page);
+    let toggle = |key| find(&page, &|r: &adw::SwitchRow| r.title() == tr(key)).unwrap();
+    assert!(toggle("Capture Infrared").is_active());
+    toggle("Apply IR correction").set_active(false);
+    snapshot(&prefs, "ir-prefs");
+    prefs.close();
+    assert!(!crate::prefs::Prefs::load().correct_ir);
+    assert_eq!(win.effective_params(2).dust.mode, DustMode::Correct, "existing rolls retain their settings");
+    assert!(win.create_named_roll(dir, "IR", false));
+    {
+        let mut roll = imp.roll.borrow_mut();
+        let settings = &mut roll.as_mut().unwrap().settings;
+        assert_eq!(settings.with_ir, Some(true));
+        settings.export.folder = Some(dir.join("ir-auto"));
+        settings.export.after_scan = true;
+    }
+    let count = imp.export_jobs.borrow().len();
+    win.start_preview();
+    feed_image(win, 100);
+    win.handle_scan_event(ScanEvent::ScanDone);
+    wait_for(|| !imp.busy.get() && imp.preview_ready.get());
+    win.start_final_scan();
+    feed_image(win, 128);
+    win.handle_scan_event(ScanEvent::ColorFrameDone);
+    win.handle_scan_event(ScanEvent::IrFrameStarted { width_px: 96, height_px: Some(64), bytes_per_line: 96, depth: 8 });
+    let mut ir = vec![220; 96 * 64];
+    ir[32 * 96 + 48] = 0;
+    win.handle_scan_event(ScanEvent::DataChunk { offset: 0, data: ir });
+    win.handle_scan_event(ScanEvent::IrFrameDone);
+    win.handle_scan_event(ScanEvent::ScanDone);
+    wait_for(|| !imp.busy.get() && win.has_image() && !imp.render_busy.get() && !win.exports_active());
+    let raw = nv_store::RawReader::read(&win.frame_source(1).unwrap().path).unwrap();
+    assert_eq!(raw.channels, 4);
+    assert_eq!(win.effective_params(1).dust.mode, DustMode::Off);
+    assert!(find(win, &|b: &gtk::ToggleButton| b.label().as_deref() == Some(tr("Before")) && b.is_active() && b.is_mapped()).is_some());
+    let jobs = imp.export_jobs.borrow();
+    assert_eq!(jobs.len(), count + 1);
+    let job = jobs.last().unwrap();
+    assert!(job.extras.is_empty());
+    assert!(matches!(&job.state, super::export::JobState::Done(p) if p.is_file()));
+}
+
+fn check_immich_credentials(win: &Window) {
+    use mock_immich::{ME, server};
+    // Opt in only on a private D-Bus session with a disposable keyring.
+    let remember = std::env::var_os("NV_TEST_KEYRING").is_some();
+    let mut script = vec![(200, r#"{"major":3}"#), (200, r#"{"accessToken":"mock-session"}"#), (200, ME), (200, r#"{"major":3}"#), (401, "{}")];
+    if remember {
+        script.extend([(200, r#"{"major":3}"#), (200, ME), (200, "[]")]);
+    }
+    let (url, requests) = server(script);
+    let dialog = show_dialog(win, "preferences").downcast::<adw::PreferencesWindow>().unwrap();
+    let page = find(&dialog, &|p: &adw::PreferencesPage| p.title() == "Immich").unwrap();
+    dialog.set_visible_page(&page);
+    let server = find(&page, &|r: &adw::EntryRow| r.title() == tr("Server URL")).unwrap();
+    let method = find(&page, &|r: &adw::ComboRow| r.title() == tr("Sign-in method")).unwrap();
+    let secret = find(&page, &|_: &adw::PasswordEntryRow| true).unwrap();
+    let email = find(&page, &|r: &adw::EntryRow| r.title() == tr("Email")).unwrap();
+    let allow = find(&page, &|r: &adw::SwitchRow| r.title() == tr("Allow an unencrypted connection")).unwrap();
+    let connect = find(&page, &|b: &gtk::Button| b.label().as_deref() == Some(tr("Connect"))).unwrap();
+    server.set_text("https://photos.example.org");
+    assert!(!allow.is_visible() && !email.is_visible());
+    snapshot(&dialog, "immich-prefs");
+    secret.set_text("discard-on-host-change");
+    server.set_text(&url);
+    assert!(secret.text().is_empty() && allow.is_visible());
+    method.set_selected(2);
+    assert_eq!(secret.title(), tr("Access token"));
+    secret.set_text("discard-on-method-change");
+    method.set_selected(3);
+    assert!(!secret.is_visible() && secret.text().is_empty());
+    method.set_selected(1);
+    assert!(email.is_visible() && secret.is_visible());
+    assert_eq!(secret.title(), tr("Password"));
+    email.set_text("a@example.net");
+    secret.set_text("test-password");
+    find(&page, &|r: &adw::SwitchRow| r.title() == tr("Remember this sign-in")).unwrap().set_active(remember);
+    connect.emit_clicked();
+    assert!(win.imp().immich_client.borrow().is_none() && connect.is_sensitive());
+    allow.set_active(true);
+    connect.emit_clicked();
+    wait_for(|| connect.is_sensitive());
+    assert!(secret.text().is_empty());
+    assert_eq!(win.immich_destination(false, false).unwrap().user, "user-1");
+    assert_eq!(crate::prefs::Prefs::load().immich_server, format!("{url}/api"));
+    assert_eq!(crate::prefs::Prefs::load().immich_saved, remember);
+    let contents = std::fs::read_to_string(crate::prefs::path()).unwrap();
+    for private in ["test-password", "mock-session", "a@example.net"] {
+        assert!(!contents.contains(private));
+    }
+    method.set_selected(0);
+    allow.set_active(true);
+    secret.set_text("bad-test-key");
+    connect.emit_clicked();
+    wait_for(|| connect.is_sensitive());
+    // A failed change must not replace the working account.
+    assert!(win.immich_destination(false, false).is_some());
+    dialog.close();
+    if remember {
+        win.imp().immich_client.take();
+        let dialog = show_dialog(win, "preferences").downcast::<adw::PreferencesWindow>().unwrap();
+        let page = find(&dialog, &|p: &adw::PreferencesPage| p.title() == "Immich").unwrap();
+        dialog.set_visible_page(&page);
+        assert_eq!(find(&page, &|r: &adw::ComboRow| r.title() == tr("Sign-in method")).unwrap().selected(), 3);
+        find(&page, &|r: &adw::SwitchRow| r.title() == tr("Allow an unencrypted connection")).unwrap().set_active(true);
+        let connect = find(&page, &|b: &gtk::Button| b.label().as_deref() == Some(tr("Connect"))).unwrap();
+        connect.emit_clicked();
+        wait_for(|| connect.is_sensitive());
+        assert_eq!(win.immich_destination(false, false).unwrap().user, "user-1");
+        dialog.close();
+        let account = show_dialog(win, "immich");
+        wait_for(|| find(&account, &|r: &adw::ComboRow| r.title() == tr("Album") && r.is_sensitive()).is_some());
+        find(&account, &|b: &gtk::Button| b.label().as_deref() == Some(tr("Disconnect"))).unwrap().emit_clicked();
+        wait_for(|| !win.imp().prefs.borrow().immich_saved);
+        assert!(!crate::prefs::Prefs::load().immich_saved && win.imp().immich_client.borrow().is_none());
+        account.close();
+    }
+    let requests = requests.join().unwrap();
+    assert!(requests[1].starts_with("POST /photos/api/auth/login "));
+    assert!(requests[2].to_ascii_lowercase().contains("authorization: bearer mock-session"));
+    assert!(requests[4].to_ascii_lowercase().contains("x-api-key: bad-test-key"));
+    if remember {
+        assert!(requests[6].to_ascii_lowercase().contains("authorization: bearer mock-session"));
+    }
 }

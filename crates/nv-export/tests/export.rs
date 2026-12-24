@@ -734,3 +734,97 @@ fn location_consent_partial_dates_and_scanner_survive_real_file_encoding() {
         }
     }
 }
+
+fn read_mask(path: &Path) -> (u32, u32, Vec<u8>) {
+    let mut reader = png::Decoder::new(std::fs::File::open(path).unwrap()).read_info().unwrap();
+    let info = reader.info();
+    assert_eq!(info.color_type, png::ColorType::Grayscale);
+    assert_eq!(info.bit_depth, png::BitDepth::Eight);
+    assert!(info.icc_profile.is_none() && info.exif_metadata.is_none() && info.utf8_text.is_empty());
+    let mut samples = vec![0; reader.output_buffer_size()];
+    let out = reader.next_frame(&mut samples).unwrap();
+    (out.width, out.height, samples)
+}
+
+#[test]
+fn the_dust_png_matches_the_real_infrared_repair_mask_even_when_correction_is_off() {
+    use nv_process::DustMode;
+    let dir = scratch("ir-mask");
+    let raw = nv_store::RawReader::read(&root().join("tests/fixtures/plustek8200i/tulip-600.pnm")).unwrap();
+    let proxy = Proxy::from_raw(&raw, usize::MAX);
+    let mut frozen = freeze(&proxy, &default_params_for(&builtin_profiles()[0]));
+    let orientation = Orientation { rotation: 1, flip_h: true, flip_v: false };
+    let dest = dir.join("mask.png");
+    frozen.dust.mode = DustMode::Off;
+    nv_export::export_dust_mask(&raw, &frozen, orientation, 0.0, &ExportSettings::default(), &dest, &|_| {}, &AtomicBool::new(false)).unwrap();
+    let (w, h, mask) = read_mask(&dest);
+    assert_eq!((w, h), (645, 864));
+    let white = mask.iter().filter(|v| **v == 255).count();
+    eprintln!("{} of {} pixels marked on the real RGB+IR scan", white, mask.len());
+    assert!((200..25_000).contains(&white));
+    // A sentinel outside gamut lets us distinguish marks from magenta flowers.
+    frozen.dust.mode = DustMode::Mark;
+    frozen.dust.mark = [2.0, -1.0, 2.0];
+    let marked = nv_process::tiles::render_toned_region_oriented(&raw, &frozen, orientation, 0, 0, w as usize, h as usize, 2);
+    let differences = mask.iter().zip(marked.as_chunks::<3>().0).filter(|(m, px)| **m != if **px == frozen.dust.mark { 255 } else { 0 }).count();
+    assert_eq!(differences, 0, "mask and photo must use identical tile margins, registration and orientation");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn dust_mask_follows_brush_strokes_after_straightening_and_reduction() {
+    use nv_process::{DustMode, Stroke};
+    let dir = scratch("mask-transform");
+    let dest = dir.join("mask.png");
+    let (w, h) = (600usize, 540usize);
+    let mut raw = FrameBuf::new(w as u32, Some(h as u32), 8, 4);
+    raw.append(&[200, 150, 100, 230].repeat(w * h));
+    let mut p = default_params_for(&builtin_profiles()[0]);
+    p.dust.mode = DustMode::Off;
+    p.dust.align = false;
+    p.dust.exclude.push(Stroke { points: vec![[0.5, 0.5]], radius: 1.0 });
+    p.dust.include.push(Stroke { points: vec![[0.1, 0.25], [0.9, 0.35]], radius: 0.025 });
+    let settings = ExportSettings { size: OutputSize::Percent { percent: 50.0 }, ..Default::default() };
+    let o = Orientation { rotation: 3, flip_h: false, flip_v: true };
+    let angle = 4.5;
+    nv_export::export_dust_mask(&raw, &p, o, angle, &settings, &dest, &|_| {}, &AtomicBool::new(false)).unwrap();
+    let (mw, mh, mask) = read_mask(&dest);
+    assert_eq!((mw, mh), (270, 300));
+    let expected = nv_process::dust::rasterise(&p.dust.include, w, h, 1, (0, 0), (w, h));
+    let (pw, ph, expected) = o.apply(&expected, w, h, 1);
+    let expected = nv_process::straighten::straighten_u8(&expected.iter().map(|x| 255 * x).collect::<Vec<_>>(), pw, ph, 1, angle);
+    assert!(mask.contains(&255) && mask.contains(&0));
+    for (i, &v) in mask.iter().enumerate() {
+        let start = (i / (pw / 2)) * 2 * pw + i % (pw / 2) * 2;
+        let sum: u16 = [0, 1, pw, pw + 1].iter().map(|d| u16::from(expected[start + d])).sum();
+        assert!(u16::from(v).abs_diff((sum + 2) / 4) <= 1, "wrong coverage at {i}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_missing_ir_plane_or_cancelled_mask_leaves_no_file() {
+    let dir = scratch("mask-missing");
+    let dest = dir.join("mask.png");
+    let mut rgb = FrameBuf::new(88, Some(77), 8, 3);
+    rgb.append(&vec![128; 88 * 77 * 3]);
+    let mut params = default_params_for(&builtin_profiles()[0]);
+    let write = |p: &ProcessParams, cancel| nv_export::export_dust_mask(&rgb, p, Orientation::IDENTITY, 0.0, &ExportSettings::default(), &dest, &|_| {}, &AtomicBool::new(cancel));
+    assert!(matches!(write(&params, false), Err(ExportError::Empty)));
+    params.dust.method = nv_process::DustMethod::Software;
+    assert!(matches!(write(&params, true), Err(ExportError::Cancelled)));
+    let stop = AtomicBool::new(false);
+    let progress = |_: f32| stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    let result = nv_export::export_dust_mask(&rgb, &params, Orientation::IDENTITY, 0.0, &ExportSettings::default(), &dest, &progress, &stop);
+    assert!(matches!(result, Err(ExportError::Cancelled)));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    write(&params, false).unwrap();
+    assert_eq!(read_mask(&dest).2.len(), 88 * 77);
+    // The automatic Kodachrome fallback must provide the same software mask.
+    let software = read_mask(&dest);
+    params.image_type = nv_process::params::ImageType::Kodachrome;
+    params.dust.method = nv_process::DustMethod::Infrared;
+    write(&params, false).unwrap();
+    assert_eq!(read_mask(&dest), software);
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -2,6 +2,7 @@
 //! preview of the file name, and Export for the selected frame or all
 //! scanned frames.
 
+use crate::export_queue::{BatchFiles, PhotoVersion};
 use crate::i18n::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -94,7 +95,38 @@ impl Window {
             let scanned = |i: u32| roll.as_ref().and_then(|r| r.frame(i)).is_some_and(|f| f.raw.is_some());
             (!selection.is_empty() && selection.iter().copied().all(scanned), roll.as_ref().map_or(0, |r| r.frames.iter().filter(|f| f.raw.is_some()).count()))
         };
-        let frames = combo(tr("Frames"), &[tr("Selected Frames"), tr("All Scanned Frames")], usize::from(!selected_scanned && scanned_count > 0));
+        let frames = combo(tr("Frames"), &[tr("Selection"), tr("All scanned")], usize::from(!selected_scanned && scanned_count > 0));
+
+        let version = combo(tr("Photo version"), &[tr("As edited"), tr("Before"), tr("After"), tr("Both versions")], 0);
+        let mask = adw::SwitchRow::builder().title(tr("Save dust mask")).build();
+        let original = adw::SwitchRow::builder().title(tr("Save original scan")).subtitle(tr("Full, unedited TIFF with the infrared channel if captured.")).build();
+        let files = {
+            let (version, original, mask) = (version.clone(), original.clone(), mask.clone());
+            Rc::new(move || BatchFiles {
+                version: match version.selected() {
+                    1 => PhotoVersion::Before,
+                    2 => PhotoVersion::After,
+                    3 => PhotoVersion::Both,
+                    _ => PhotoVersion::AsEdited,
+                },
+                original: original.is_active(),
+                mask: mask.is_active(),
+            })
+        };
+        // Older imported rolls sometimes recorded four channels without the
+        // has_ir flag. The worker also checks the actual scan before writing.
+        let scans: Vec<_> = self
+            .imp()
+            .roll
+            .borrow()
+            .iter()
+            .flat_map(|r| &r.frames)
+            .filter_map(|f| {
+                let raw = f.raw.as_ref()?;
+                let p = self.effective_params(f.index);
+                Some((f.index, p.can_detect_dust(raw.has_ir || raw.scan.channels == 4), p.dust.mode == nv_process::DustMode::Correct))
+            })
+            .collect();
 
         let folder: Rc<RefCell<Option<std::path::PathBuf>>> = Rc::new(RefCell::new(current.folder.clone()));
         let folder_row = adw::ActionRow::builder().title(tr("Folder")).build();
@@ -153,6 +185,7 @@ impl Window {
 
         // What applies to what, and the example name.
         let refresh = {
+            let (files, frames, selection, version, mask) = (files.clone(), frames.clone(), selection.clone(), version.clone(), mask.clone());
             let (win, read, depth, compression, quality, preview, folder_row, folder, size, size_value, space, grey, embed, google_album, google_album_name) = (
                 self.downgrade(),
                 read.clone(),
@@ -192,11 +225,52 @@ impl Window {
                 let custom = size.selected() as usize >= n;
                 size_value.set_visible(custom);
                 size_value.set_title(if size.selected() as usize == n { tr("Long Edge (px)") } else { tr("Percent") });
-                let example_frame = selected.or_else(|| win.imp().roll.borrow().as_ref().and_then(|r| r.frames.first().map(|f| f.index))).unwrap_or(1);
+                let targets: Vec<_> = scans.iter().copied().filter(|(i, ..)| frames.selected() == 1 || selection.contains(i)).collect();
+                let available = targets.iter().filter(|(_, usable, _)| *usable).count();
+                version.set_sensitive(!dng && available > 0);
+                if dng || available == 0 {
+                    version.set_selected(0);
+                }
+                if available == 0 {
+                    mask.set_active(false);
+                }
+                let files = files();
+                version.set_subtitle(if dng {
+                    tr("DNG always contains the unprocessed scan.")
+                } else if available == 0 {
+                    tr("No dust detection for these frames.")
+                } else {
+                    match files.version {
+                        PhotoVersion::AsEdited if targets.len() == 1 => {
+                            if targets[0].2 {
+                                tr("Dust correction on")
+                            } else {
+                                tr("Dust correction off")
+                            }
+                        }
+                        PhotoVersion::AsEdited => tr("Use the correction saved for each photo."),
+                        PhotoVersion::Before => tr("Keep all edits except dust removal."),
+                        PhotoVersion::After => tr("Apply dust removal where available."),
+                        PhotoVersion::Both => tr("Save the corrected photo and a local copy without dust removal."),
+                    }
+                });
+                mask.set_sensitive(available > 0);
+                mask.set_subtitle(&if available == 0 {
+                    tr("Requires an infrared scan or software detection.").to_owned()
+                } else if available < targets.len() {
+                    tr_format!("PNG for {available} of {total} photos with dust detection.", available = available, total = targets.len())
+                } else {
+                    tr("Grayscale PNG. White shows the repair areas, even if correction is off.").to_owned()
+                });
+                let (example_frame, usable, _) = targets
+                    .iter()
+                    .copied()
+                    .max_by_key(|(i, usable, _)| (*usable && (files.mask || files.version == PhotoVersion::Both), Some(*i) == selected))
+                    .unwrap_or((1, false, false));
                 match win.export_stem(example_frame, &s.template) {
                     Ok(stem) => {
                         preview.remove_css_class("error");
-                        preview.set_subtitle(&format!("{stem}.{}", s.format.extension()));
+                        preview.set_subtitle(&files.for_frame(s.format, usable).names(&stem, s.format).join("\n"));
                     }
                     Err(e) => {
                         preview.add_css_class("error");
@@ -207,7 +281,16 @@ impl Window {
                 folder_row.set_subtitle(&format!("{}{}", glib::markup_escape_text(&shown.display().to_string()), if folder.borrow().is_none() { tr(" (default)") } else { "" }));
             })
         };
-        refresh();
+        let dialog = adw::Window::builder().transient_for(self).modal(true).title(tr("Export")).default_width(560).default_height(720).build();
+        // The dialog owns the refresher. Its row handlers must not keep
+        // the entire form and the captured list of scans alive after closing.
+        let weak_refresh = Rc::downgrade(&refresh);
+        dialog.connect_show(move |_| refresh());
+        let refresh = Rc::new(move || {
+            if let Some(update) = weak_refresh.upgrade() {
+                update();
+            }
+        });
 
         {
             let again = refresh.clone();
@@ -215,7 +298,11 @@ impl Window {
             let refresh = refresh.clone();
             google.connect_active_notify(move |_| refresh());
         }
-        for row in [&format, &depth, &compression, &space, &size] {
+        for row in [&original, &mask] {
+            let refresh = refresh.clone();
+            row.connect_active_notify(move |_| refresh());
+        }
+        for row in [&format, &depth, &compression, &space, &size, &frames, &version] {
             let refresh = refresh.clone();
             row.connect_selected_notify(move |_| refresh());
         }
@@ -263,11 +350,10 @@ impl Window {
             });
         }
 
-        let dialog = adw::Window::builder().transient_for(self).modal(true).title(tr("Export")).default_width(480).default_height(720).build();
-
         {
-            let (folder, refresh, dialog) = (folder.clone(), refresh.clone(), dialog.clone());
+            let (folder, refresh, dialog) = (folder.clone(), refresh.clone(), dialog.downgrade());
             choose.connect_clicked(move |_| {
+                let Some(dialog) = dialog.upgrade() else { return };
                 let (folder, refresh) = (folder.clone(), refresh.clone());
                 gtk::FileDialog::builder().title(tr("Export Folder")).modal(true).build().select_folder(Some(&dialog), None::<&gio::Cancellable>, move |r| {
                     if let Some(path) = r.ok().and_then(|f| f.path()) {
@@ -303,8 +389,9 @@ impl Window {
                 });
             }
             for real in [&google, &after_scan] {
-                let (google, after_scan, google_auto, syncing) = (google.clone(), after_scan.clone(), google_auto.clone(), syncing.clone());
+                let (google, after_scan, google_auto, syncing) = (google.downgrade(), after_scan.downgrade(), google_auto.downgrade(), syncing.clone());
                 real.connect_active_notify(move |_| {
+                    let (Some(google), Some(after_scan), Some(google_auto)) = (google.upgrade(), after_scan.upgrade(), google_auto.upgrade()) else { return };
                     if syncing.replace(true) {
                         return;
                     }
@@ -347,6 +434,13 @@ impl Window {
         let page = adw::PreferencesPage::new();
         let g = |title: &str| adw::PreferencesGroup::builder().title(title).build();
         let (g_preset, g_format, g_colour, g_files, g_google, g_which) = (g(""), g(tr("Format")), g(tr("Colour")), g(tr("Files")), g(tr("Google Photos")), g(""));
+        let g_dust = adw::PreferencesGroup::builder()
+            .title(tr("Dust removal and originals"))
+            .description(tr("Only for this export. Only the main photo is sent to online services."))
+            .build();
+        g_dust.add(&version);
+        g_dust.add(&original);
+        g_dust.add(&mask);
         g_preset.add(&preset);
         for r in [&format, &depth, &compression] {
             g_format.add(r);
@@ -374,7 +468,7 @@ impl Window {
         g_google.add(&google_album_name);
         g_google.add(&google_auto);
         g_which.add(&frames);
-        for grp in [&g_preset, &g_format, &g_colour, &g_files, &g_immich, &g_google, &g_which] {
+        for grp in [&g_which, &g_preset, &g_dust, &g_format, &g_colour, &g_files, &g_immich, &g_google] {
             page.add(grp);
         }
 
@@ -389,10 +483,10 @@ impl Window {
         dialog.set_content(Some(&toolbar));
 
         {
-            let (frames_row, export) = (frames.clone(), export.clone());
-            let check = Rc::new(move || {
-                let (frames, all) = (&frames_row, frames_row.selected() == 1);
-                let (ok, why) = if all {
+            let export = export.downgrade();
+            let check = move |frames: &adw::ComboRow| {
+                let Some(export) = export.upgrade() else { return };
+                let (ok, why) = if frames.selected() == 1 {
                     (scanned_count > 0, tr("No frame has been scanned yet"))
                 } else if selected.is_none() {
                     (false, tr("No frame is selected"))
@@ -401,18 +495,22 @@ impl Window {
                 };
                 export.set_sensitive(ok);
                 frames.set_subtitle(if ok { "" } else { why });
+            };
+            check(&frames);
+            frames.connect_selected_notify(check);
+        }
+        {
+            let dialog = dialog.downgrade();
+            cancel.connect_clicked(move |_| {
+                if let Some(dialog) = dialog.upgrade() {
+                    dialog.close();
+                }
             });
-            check();
-            frames.connect_selected_notify(move |_| check());
         }
         {
-            let dialog = dialog.clone();
-            cancel.connect_clicked(move |_| dialog.close());
-        }
-        {
-            let (weak, dialog, read, frames) = (self.downgrade(), dialog.clone(), read.clone(), frames.clone());
+            let (weak, dialog, read, frames) = (self.downgrade(), dialog.downgrade(), read.clone(), frames.clone());
             export.connect_clicked(move |_| {
-                let Some(win) = weak.upgrade() else { return };
+                let (Some(win), Some(dialog)) = (weak.upgrade(), dialog.upgrade()) else { return };
                 let mut settings = read().normalised();
                 settings.metadata = win.export_settings().metadata;
                 let destination = if immich.is_active() {
@@ -445,7 +543,7 @@ impl Window {
                 if targets.is_empty() {
                     win.show_toast(tr("Choose a scanned frame to export"));
                 } else {
-                    win.queue_destinations(&targets, destination, omit_location.is_active());
+                    win.queue_destinations(&targets, destination, omit_location.is_active(), files());
                 }
             });
         }

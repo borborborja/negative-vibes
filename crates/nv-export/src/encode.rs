@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use nv_image::FrameBuf;
-use nv_process::tiles::{TILE, render_toned_region_straightened};
+use nv_process::tiles::{TILE, render_mask_region_straightened, render_toned_region_straightened};
 use nv_process::{Orientation, ProcessParams};
 
 use crate::colour::{ColourSpace, GREY_GAMMA};
@@ -258,6 +258,66 @@ pub fn export_image_full(
             Err(e)
         }
     }
+}
+
+/// Write the repair mask in the developed picture's coordinates. White is
+/// repaired and black is untouched. Grey represents partial pixel coverage
+/// after straightening or reduction. No colour curve, ICC or photo metadata.
+pub fn export_dust_mask(
+    raw: &FrameBuf,
+    frozen: &ProcessParams,
+    orientation: Orientation,
+    angle_deg: f32,
+    settings: &ExportSettings,
+    dest: &Path,
+    progress: &dyn Fn(f32),
+    cancel: &AtomicBool,
+) -> Result<ExportReport, ExportError> {
+    let (pw, ph) = orientation.output_size(raw.width as usize, raw.effective_height() as usize);
+    if pw == 0 || ph == 0 || !frozen.can_detect_dust(raw.channels == 4) {
+        return Err(ExportError::Empty);
+    }
+    // DNG keeps the scan's native size and an orientation tag, without straightening.
+    let dng = settings.format == ExportFormat::Dng;
+    let angle = if dng { 0.0 } else { angle_deg };
+    let (w, h) = if dng { (pw, ph) } else { settings.normalised().size.dims(pw, ph) };
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
+    let s = ExportSettings { format: ExportFormat::Png, bit_depth: 8, grey: true, embed_metadata: false, embed_profile: false, ..Default::default() };
+    let part = temp_name(dest);
+    let write = || {
+        let file = BufWriter::new(File::create(&part)?);
+        let mut scaler = ((pw, ph) != (w, h)).then(|| Downscaler::new(pw, ph, w, h, 1));
+        write_png(file, &s, w, h, None, None, &mut |sink| {
+            for y in (0..ph).step_by(TILE) {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(ExportError::Cancelled);
+                }
+                let rows = TILE.min(ph - y);
+                let mask = render_mask_region_straightened(raw, frozen, orientation, angle, 0, y, pw, rows, threads);
+                let out = match scaler.as_mut() {
+                    Some(d) => d.push_rows(&mask, pw),
+                    None => mask,
+                };
+                if !out.is_empty() {
+                    let samples = out.iter().map(|v| (v * 255.0 + 0.5) as u8).collect();
+                    sink(Samples::U8(samples), out.len() / w)?;
+                }
+                progress((y + rows) as f32 / ph as f32);
+            }
+            Ok(())
+        })?;
+        if cancel.load(Ordering::Relaxed) {
+            return Err(ExportError::Cancelled);
+        }
+        let bytes = std::fs::metadata(&part)?.len();
+        std::fs::rename(&part, dest)?;
+        Ok(ExportReport { width: w as u32, height: h as u32, path: dest.to_owned(), bytes })
+    };
+    let result = write();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    result
 }
 
 /// The raw scan as a linear DNG: the frame's orientation rides along as a

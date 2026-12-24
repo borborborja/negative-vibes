@@ -64,6 +64,7 @@ mod imp {
             app.set_accels_for_action("win.zoom-out", &["<Ctrl>minus", "<Ctrl>KP_Subtract"]);
             app.set_accels_for_action("win.zoom-fit", &["<Ctrl>0", "<Ctrl>KP_0"]);
             app.set_accels_for_action("win.zoom-100", &["<Ctrl>1", "<Ctrl>KP_1"]);
+            app.set_accels_for_action("win.compare-dust", &["<Ctrl>b"]);
             app.set_accels_for_action("win.detect-frames", &["<Ctrl><Shift>f"]);
             app.set_accels_for_action("win.next-frame", &["Page_Down"]);
             app.set_accels_for_action("win.prev-frame", &["Page_Up"]);

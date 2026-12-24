@@ -155,21 +155,9 @@ struct Converted {
 /// negative converted. In Mark mode the pixels are untouched and the mask
 /// comes back, to be painted on the finished picture.
 fn convert_stage(proxy: &Proxy, params: &ProcessParams) -> (Vec<f32>, Option<Vec<u8>>) {
-    // Kodachrome's dyes block infrared as the picture does, so the plane shows
-    // the picture, not the dust: look for dust in the colour instead.
-    let kodachrome;
-    let params = if params.image_type == ImageType::Kodachrome && params.dust.method == dust::DustMethod::Infrared {
-        let mut p = params.clone();
-        p.dust.method = dust::DustMethod::Software;
-        kodachrome = p;
-        &kodachrome
-    } else {
-        params
-    };
-    // Infrared detection needs the plane; software detection needs only the picture.
-    let usable = params.dust.mode != dust::DustMode::Off && (params.dust.method == dust::DustMethod::Software || proxy.ir.is_some() || !params.dust.include.is_empty());
+    let usable = params.dust.mode != dust::DustMode::Off && params.can_detect_dust(proxy.ir.is_some());
     let (repaired, mask) = if usable {
-        let (px, report) = dust::apply_placed(&proxy.pixels, proxy.ir.as_deref(), proxy.width, proxy.height, &params.dust, proxy.factor, proxy.origin, proxy.full);
+        let (px, report) = dust::apply_placed(&proxy.pixels, proxy.ir.as_deref(), proxy.width, proxy.height, &params.dust_for_image(), proxy.factor, proxy.origin, proxy.full);
         match params.dust.mode {
             dust::DustMode::Correct => (Some(px), None),
             _ => (None, report.map(|r| r.mask)),

@@ -4,62 +4,87 @@
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::gdk;
-use nv_process::Histogram;
+use nv_process::{Histogram, ProcessParams, Rendered};
 
 use super::Window;
 
+/// Keep the last result of each dust view for this picture, including its
+/// histogram. Swapping between them should not re-register the infrared.
+#[derive(Default)]
+pub struct ComparisonCache(Vec<(u64, ProcessParams, Rendered, Histogram)>);
+
 impl Window {
     /// Render the proxy with the current parameters. Only one render runs at
-    /// a time; changes that arrive meanwhile collapse into one more render
-    /// with the latest parameters, so a dragged slider never queues up work.
+    /// a time; changes that arrive meanwhile collapse into one more render.
     pub(super) fn request_render(&self) {
         let imp = self.imp();
-        if imp.render_busy.get() {
-            imp.render_dirty.set(true);
-            return;
-        }
-        let (Some(proxy), Some(params)) = (imp.proxy.borrow().clone(), imp.proc_params.borrow().clone()) else {
+        let (Some(proxy), Some(params)) = (imp.proxy.borrow().clone(), self.display_params()) else {
             return;
         };
+        // A cached view can replace the one on screen immediately, even
+        // while a different view is being computed.
+        if imp.render_busy.get() {
+            imp.render_dirty.set(true);
+        }
+        let (w, h) = (proxy.width, proxy.height);
+        if let Some((_, _, out, hist)) = imp.comparison_cache.borrow().0.iter().find(|(id, p, ..)| *id == proxy.id && p == &params) {
+            self.present_render(w, h, out, hist);
+            return;
+        }
+        if imp.render_busy.get() {
+            return;
+        }
         imp.render_busy.set(true);
         imp.render_dirty.set(false);
         let cache = imp.render_cache.clone();
         let generation = imp.load_gen.get();
+        let proxy_id = proxy.id;
 
         let weak = self.downgrade();
         glib::MainContext::default().spawn_local(async move {
             let done = gio::spawn_blocking(move || {
                 let out = nv_process::render_cached(&proxy, &params, &cache);
                 let hist = Histogram::from_rgb8(&out.rgb);
-                (proxy.width, proxy.height, out.rgb, hist, out.levels)
+                (params, out, hist)
             })
             .await;
             let Some(win) = weak.upgrade() else { return };
-            win.imp().render_busy.set(false);
-            if win.imp().load_gen.get() == generation
-                && let Some(loading) = win.imp().loading_picture.borrow().as_ref()
-            {
-                loading.stop();
-            }
-            if win.imp().load_gen.get() == generation
-                && let Ok((w, h, rgb, hist, levels)) = done
-            {
-                win.show_rgb8(w, h, &rgb);
-                *win.imp().histogram.borrow_mut() = Some(hist);
-                *win.imp().levels.borrow_mut() = Some(levels);
-                for area in [win.imp().levels_area.borrow(), win.imp().curve_area.borrow(), win.imp().wheel_area.borrow()] {
-                    if let Some(a) = area.as_ref() {
-                        a.queue_draw();
+            let imp = win.imp();
+            imp.render_busy.set(false);
+            let dirty = imp.render_dirty.replace(false);
+            if imp.load_gen.get() == generation {
+                if let Ok((params, out, hist)) = done {
+                    // Sliders may show intermediate values, but never paint a
+                    // late mask over the Before or After view the user chose.
+                    if !dirty || win.display_params().is_some_and(|p| p.dust.mode == params.dust.mode) {
+                        win.present_render(w, h, &out, &hist);
                     }
-                }
-                if let Some(area) = win.imp().histogram_area.borrow().as_ref() {
-                    area.queue_draw();
+                    let mut previews = imp.comparison_cache.borrow_mut();
+                    previews.0.retain(|(id, p, ..)| *id == proxy_id && p.dust.mode != params.dust.mode);
+                    previews.0.push((proxy_id, params, out, hist));
+                } else if let Some(loading) = imp.loading_picture.borrow().as_ref() {
+                    loading.stop();
                 }
             }
-            if win.imp().render_dirty.replace(false) {
+            if dirty {
                 win.request_render();
             }
         });
+    }
+
+    fn present_render(&self, w: usize, h: usize, out: &Rendered, hist: &Histogram) {
+        let imp = self.imp();
+        if let Some(loading) = imp.loading_picture.borrow().as_ref() {
+            loading.stop();
+        }
+        self.show_rgb8(w, h, &out.rgb);
+        *imp.histogram.borrow_mut() = Some(hist.clone());
+        *imp.levels.borrow_mut() = Some(out.levels);
+        for area in [imp.levels_area.borrow(), imp.curve_area.borrow(), imp.wheel_area.borrow(), imp.histogram_area.borrow()] {
+            if let Some(a) = area.as_ref() {
+                a.queue_draw();
+            }
+        }
     }
 
     /// Put 8-bit RGB pixels on the canvas.

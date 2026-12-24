@@ -55,8 +55,72 @@ impl Window {
         super::chrome::present_labelled(&dialog);
     }
 
+    /// Credentials live directly in Preferences, even before a roll exists.
+    /// Opening this page never calls the server or unlocks the keyring.
+    pub(super) fn immich_preferences(&self, parent: &adw::PreferencesWindow) -> adw::PreferencesPage {
+        let page = adw::PreferencesPage::builder().title("Immich").icon_name("network-server-symbolic").build();
+        let current = adw::PreferencesGroup::builder().visible(self.imp().immich_client.borrow().is_some()).build();
+        let summary = adw::ActionRow::builder().use_markup(false).title(tr("Account and album…")).subtitle(self.immich_summary()).activatable(true).build();
+        summary.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        let (weak, parent) = (self.downgrade(), parent.downgrade());
+        summary.connect_activated(move |row| {
+            if let (Some(win), Some(parent)) = (weak.upgrade(), parent.upgrade()) {
+                win.open_immich(parent.upcast_ref(), Some(row));
+            }
+        });
+        current.add(&summary);
+        page.add(&current);
+
+        let status = gtk::Label::builder().wrap(true).xalign(0.0).visible(false).build();
+        status.connect_label_notify(|label| label.set_visible(!label.label().is_empty()));
+        let result = adw::PreferencesGroup::new();
+        result.add(&status);
+        let (row, group, message) = (summary.downgrade(), current.downgrade(), status.clone());
+        let (server, method) = self.immich_credentials(&page, status.clone(), move |win, _, notice| {
+            if let (Some(row), Some(group)) = (row.upgrade(), group.upgrade()) {
+                row.set_subtitle(&win.immich_summary());
+                group.set_visible(true);
+            }
+            message.set_label(if !notice.is_empty() {
+                notice
+            } else if win.imp().prefs.borrow().immich_saved {
+                tr("Connected. Sign-in saved in the system keyring.")
+            } else {
+                tr("Connected for this session.")
+            });
+        });
+        // The album dialog also offers disconnect and signing in as someone else.
+        let (weak, group) = (self.downgrade(), current.downgrade());
+        summary.connect_subtitle_notify(move |_| {
+            let (Some(win), Some(group)) = (weak.upgrade(), group.upgrade()) else { return };
+            let connected = win.imp().immich_client.borrow().is_some();
+            group.set_visible(connected);
+            status.set_label(if connected { "" } else { tr("Disconnected") });
+            let prefs = win.imp().prefs.borrow();
+            server.set_text(&prefs.immich_server);
+            method.set_selected(if prefs.immich_saved { 3 } else { 0 });
+        });
+        page.add(&result);
+        page
+    }
+
     fn immich_login(&self, dialog: &adw::Window, feedback: &str) {
         let (page, status) = page(dialog, feedback);
+        let d = dialog.downgrade();
+        self.immich_credentials(&page, status, move |win, client, notice| {
+            if let Some(dialog) = d.upgrade() {
+                win.immich_albums(&dialog, client, notice);
+            }
+        });
+    }
+
+    /// The same form and validation serve Preferences, Export and the main menu.
+    fn immich_credentials(
+        &self,
+        page: &adw::PreferencesPage,
+        status: gtk::Label,
+        connected: impl Fn(&Window, Client, &'static str) + Clone + 'static,
+    ) -> (adw::EntryRow, adw::ComboRow) {
         let account = adw::PreferencesGroup::builder()
             .title(tr("Connect to Immich"))
             .description(tr("Enter your server address, for example https://photos.example.org. Your password is never saved."))
@@ -68,6 +132,7 @@ impl Window {
             .build();
         let email = adw::EntryRow::builder().title(tr("Email")).input_purpose(gtk::InputPurpose::Email).visible(false).build();
         let password = adw::PasswordEntryRow::builder().title(tr("API key")).build();
+        password.connect_unmap(|entry| entry.set_text(""));
         let save = adw::SwitchRow::builder().title(tr("Remember this sign-in")).subtitle(tr("Keep the API key or session token in the system keyring.")).build();
         let insecure = adw::SwitchRow::builder()
             .title(tr("Allow an unencrypted connection"))
@@ -75,11 +140,17 @@ impl Window {
             .build();
         insecure.set_visible(server.text().trim().to_ascii_lowercase().starts_with("http:"));
         {
-            let warning = insecure.clone();
+            let (warning, secret, email, save) = (insecure.clone(), password.clone(), email.clone(), save.clone());
             server.connect_changed(move |row| {
+                // A credential entered for one host must not follow a URL edit.
+                secret.set_text("");
+                email.set_text("");
+                save.set_active(false);
                 warning.set_active(false);
                 warning.set_visible(row.text().trim().to_ascii_lowercase().starts_with("http:"));
             });
+        }
+        {
             let (email, password, save) = (email.clone(), password.clone(), save.clone());
             method.connect_selected_notify(move |row| {
                 let kind = row.selected();
@@ -94,6 +165,9 @@ impl Window {
                 save.set_visible(kind != 3);
             });
         }
+        if self.imp().prefs.borrow().immich_saved {
+            method.set_selected(3);
+        }
         account.add(&server);
         account.add(&method);
         account.add(&email);
@@ -106,8 +180,14 @@ impl Window {
         let actions = adw::PreferencesGroup::new();
         actions.add(&connect);
         page.add(&actions);
-        let (weak, d) = (self.downgrade(), dialog.downgrade());
+        let fields = (server.clone(), method.clone());
+        let weak = self.downgrade();
         connect.connect_clicked(move |b| {
+            let Some(win) = weak.upgrade() else { return };
+            if win.imp().immich_sending.get() {
+                status.set_label(tr("Wait for the upload to finish before changing accounts."));
+                return;
+            }
             let url = server.text().trim().to_owned();
             let Ok(root) = nv_immich::api_root(&url) else {
                 status.set_label(&immich::message(Error::Address));
@@ -118,29 +198,46 @@ impl Window {
                 return;
             }
             let secret = password.text().to_string();
+            if (method.selected() != 3 && secret.is_empty()) || (method.selected() == 1 && email.text().trim().is_empty()) {
+                status.set_label(&immich::message(Error::Credentials));
+                return;
+            }
             let credentials = match method.selected() {
                 1 => Some(SignIn::Password { email: email.text().to_string(), password: secret }),
                 2 => Some(SignIn::Bearer(secret)),
                 3 => None,
                 _ => Some(SignIn::ApiKey(secret)),
             };
+            b.grab_focus();
             password.set_text("");
-            let remember = save.is_active();
-            let (weak, d, status, b, account) = (weak.clone(), d.clone(), status.clone(), b.downgrade(), account.clone());
+            let remember = method.selected() != 3 && save.is_active();
+            let (weak, status, account, connected) = (weak.clone(), status.clone(), account.clone(), connected.clone());
+            let (server, method) = (server.clone(), method.clone());
             account.set_sensitive(false);
-            b.upgrade().unwrap().set_sensitive(false);
+            b.set_sensitive(false);
+            let b = b.downgrade();
             status.set_label(tr("Connecting to Immich…"));
             glib::MainContext::default().spawn_local(async move {
                 let result = gio::spawn_blocking(move || immich::sign_in(&root, credentials, remember)).await;
-                let (Some(win), Some(dialog), Some(b)) = (weak.upgrade(), d.upgrade(), b.upgrade()) else { return };
+                let (Some(win), Some(b)) = (weak.upgrade(), b.upgrade()) else { return };
                 account.set_sensitive(true);
                 b.set_sensitive(true);
                 match result.unwrap_or(Err(Error::Network)) {
                     Ok((client, saved)) => {
-                        win.imp().prefs.borrow_mut().immich_server = client.root().to_owned();
-                        let prefs_saved = win.imp().prefs.borrow().save().is_ok();
-                        win.imp().immich_client.replace(Some(client.clone()));
-                        win.imp().immich_album.take();
+                        let prefs_saved = {
+                            let mut prefs = win.imp().prefs.borrow_mut();
+                            prefs.immich_server = client.root().to_owned();
+                            prefs.immich_saved = saved;
+                            prefs.save().is_ok()
+                        };
+                        server.set_text(client.root());
+                        if saved {
+                            method.set_selected(3);
+                        }
+                        let previous = win.imp().immich_client.replace(Some(client.clone()));
+                        if previous.is_none_or(|old| old.root() != client.root() || old.user.id != client.user.id) {
+                            win.imp().immich_album.take();
+                        }
                         let notice = if remember && !saved {
                             tr("The keyring is unavailable. Signed in for this session only.")
                         } else if !prefs_saved {
@@ -148,12 +245,13 @@ impl Window {
                         } else {
                             ""
                         };
-                        win.immich_albums(&dialog, client, notice);
+                        connected(&win, client, notice);
                     }
                     Err(e) => status.set_label(&immich::message(e)),
                 }
             });
         });
+        fields
     }
 
     fn immich_albums(&self, dialog: &adw::Window, client: Client, notice: &str) {
@@ -220,7 +318,13 @@ impl Window {
                 let (root, weak, d) = (root.clone(), weak.clone(), d.clone());
                 glib::MainContext::default().spawn_local(async move {
                     let removed = gio::spawn_blocking(move || immich::forget(&root)).await.unwrap_or(false);
-                    if let (Some(win), Some(dialog)) = (weak.upgrade(), d.upgrade()) {
+                    if let Some(win) = weak.upgrade() {
+                        if removed {
+                            let mut prefs = win.imp().prefs.borrow_mut();
+                            prefs.immich_saved = false;
+                            let _ = prefs.save();
+                        }
+                        let Some(dialog) = d.upgrade() else { return };
                         win.immich_login(&dialog, if removed { tr("Disconnected") } else { tr("Disconnected. Could not clear the system keyring.") });
                     }
                 });

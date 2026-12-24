@@ -36,6 +36,7 @@ impl Window {
 
     pub(super) fn set_selection(&self, frames: Vec<u32>, focus: Option<u32>) {
         let imp = self.imp();
+        let same_focus = self.selected() == focus;
         let multi = frames.len() > 1;
         if *imp.selected_frames.borrow() != frames {
             imp.group_history.replace(GroupHistory::default());
@@ -58,6 +59,9 @@ impl Window {
             if let Some(action) = self.lookup_action(name).and_downcast::<gio::SimpleAction>() {
                 action.set_enabled(count == 1);
             }
+        }
+        if same_focus {
+            self.sync_comparison();
         }
     }
 

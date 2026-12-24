@@ -64,7 +64,7 @@ impl Window {
                 }
             })
         };
-        let win = adw::PreferencesWindow::builder().transient_for(self).modal(true).title(tr("Preferences")).default_width(560).default_height(640).build();
+        let win = adw::PreferencesWindow::builder().transient_for(self).modal(true).title(tr("Preferences")).default_width(680).default_height(700).build();
         let group = |title: &str, description: &str| adw::PreferencesGroup::builder().title(title).description(description).build();
 
         // ── General ──────────────────────────────────────────────────────────
@@ -162,6 +162,13 @@ impl Window {
         res.add(&combo(tr("Scan Resolution"), tr("For the final scan"), &labels, at(prefs.scan_dpi), &save, move |p, i| p.scan_dpi = s2.get(i).copied().unwrap_or(1200)));
         let capture = group(tr("Capture"), tr("What a new roll starts with"));
         capture.add(&switch(tr("Capture Infrared"), tr("For dust removal; silver black and white film blocks infrared"), prefs.scan_ir, &save, |p, v| p.scan_ir = v));
+        capture.add(&switch(
+            tr("Apply IR correction"),
+            tr("Turn off to start new rolls without dust removal. You can still capture infrared and use the mask later."),
+            prefs.correct_ir,
+            &save,
+            |p, v| p.correct_ir = v,
+        ));
         capture.add(&spin(tr("Samples"), tr("Passes averaged to lower the noise; each is a full scan"), prefs.samples as f64, (1.0, 8.0, 1.0), &save, |p, v| p.samples = v as u8));
         let me = adw::SwitchRow::builder()
             .title(tr("Multi-Exposure"))
@@ -263,17 +270,7 @@ impl Window {
         colour.add(&switch(tr("Embed Metadata"), tr("The details from Metadata (Ctrl+I)"), prefs.export.embed_metadata, &save, |p, v| p.export.embed_metadata = v));
         output.add(&files);
         output.add(&colour);
-        let cloud = group("Immich", "");
-        let account = adw::ActionRow::builder().use_markup(false).title(tr("Account and album…")).subtitle(self.immich_summary()).activatable(true).build();
-        account.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-        let (weak, parent) = (self.downgrade(), win.downgrade());
-        account.connect_activated(move |row| {
-            if let (Some(win), Some(parent)) = (weak.upgrade(), parent.upgrade()) {
-                win.open_immich(parent.upcast_ref(), Some(row));
-            }
-        });
-        cloud.add(&account);
-        output.add(&cloud);
+        let immich = self.immich_preferences(&win);
 
         // ── Colour ───────────────────────────────────────────────────────────
         let cms = adw::PreferencesPage::builder().title(tr("Colour")).icon_name("applications-graphics-symbolic").build();
@@ -498,7 +495,7 @@ impl Window {
         google.add(&new_rolls);
         google.add(&advanced);
 
-        for p in [&general, &scanning, &output, &cms, &film, &google] {
+        for p in [&general, &scanning, &output, &immich, &cms, &film, &google] {
             win.add(p);
         }
         super::chrome::present_labelled(&win);

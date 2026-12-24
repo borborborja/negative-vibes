@@ -1,7 +1,7 @@
 # Negative Vibes · ca
 msgid ""
 msgstr ""
-"Project-Id-Version: negative-vibes 0.2.0\n"
+"Project-Id-Version: negative-vibes 0.3.0\n"
 "PO-Revision-Date: 2026-12-24 00:00+0000\n"
 "Last-Translator: Negative Vibes contributors\n"
 "Language-Team: ca\n"
@@ -98,6 +98,9 @@ msgstr "S’han copiat els ajustos. Selecciona els fotogrames de destinació i e
 msgid "Advanced"
 msgstr "Avançat"
 
+msgid "After"
+msgstr "Després"
+
 msgid "After Scanning"
 msgstr "Després d’escanejar"
 
@@ -121,6 +124,9 @@ msgstr "Tots els fotogrames escanejats"
 
 msgid "All files"
 msgstr "Tots els fitxers"
+
+msgid "All scanned"
+msgstr "Tots els escanejats"
 
 msgid "Allow an unencrypted connection"
 msgstr "Permet una connexió sense xifrar"
@@ -149,11 +155,23 @@ msgstr "Aparença"
 msgid "Apply"
 msgstr "Aplica"
 
+msgid "Apply IR correction"
+msgstr "Aplica la correcció IR"
+
+msgid "Apply dust removal"
+msgstr "Elimina la pols"
+
+msgid "Apply dust removal where available."
+msgstr "Elimina la pols de les fotos que ho admetin."
+
 msgid "Apply to"
 msgstr "Aplica a"
 
 msgid "Archive"
 msgstr "Arxiu"
+
+msgid "As edited"
+msgstr "Segons l’edició"
 
 msgid "Auto"
 msgstr "Automàtic"
@@ -185,6 +203,9 @@ msgstr "Base"
 msgid "Batch Code Printed on the Slide (like T100926)"
 msgstr "Codi de lot imprès a la diapositiva (p. ex., T100926)"
 
+msgid "Before"
+msgstr "Abans"
+
 msgid "Between the infrared and the colour of one scan"
 msgstr "Entre l’infraroig i el color del mateix escaneig"
 
@@ -211,6 +232,9 @@ msgstr "Filtre blau"
 
 msgid "Both"
 msgstr "Tots dos"
+
+msgid "Both versions"
+msgstr "Totes dues"
 
 msgid "Bright"
 msgstr "Clar"
@@ -389,6 +413,9 @@ msgstr "Negatiu en color"
 msgid "Colour scan running"
 msgstr "S’està escanejant en color"
 
+msgid "Compare before and after dust removal"
+msgstr "Compara l’abans i el després de la neteja"
+
 msgid "Compression"
 msgstr "Compressió"
 
@@ -406,6 +433,12 @@ msgstr "Connecta’t a l’Immich"
 
 msgid "Connect to your server and choose an album"
 msgstr "Connecta’t al servidor i tria un àlbum"
+
+msgid "Connected for this session."
+msgstr "S’ha establert la connexió per a aquesta sessió."
+
+msgid "Connected. Sign-in saved in the system keyring."
+msgstr "S’ha establert la connexió i s’ha desat l’accés a l’anell de claus del sistema."
 
 msgid "Connecting to Immich…"
 msgstr "S’està connectant a l’Immich…"
@@ -427,6 +460,12 @@ msgstr "Drets d’autor"
 
 msgid "Correct"
 msgstr "Corregeix"
+
+msgid "Correct selection"
+msgstr "Corregeix la selecció"
+
+msgid "Correct the roll"
+msgstr "Corregeix el rodet"
 
 msgid "Could not analyse the roll"
 msgstr "No s’ha pogut analitzar el rodet"
@@ -514,6 +553,9 @@ msgstr "Cian"
 
 msgid "DNG (the raw scan)"
 msgstr "DNG (escaneig original)"
+
+msgid "DNG always contains the unprocessed scan."
+msgstr "El DNG sempre desa la captura sense processar."
 
 msgid "Dark"
 msgstr "Fosc"
@@ -623,8 +665,17 @@ msgstr "Marques de pols"
 msgid "Dust and Scratches"
 msgstr "Pols i ratllades"
 
+msgid "Dust correction off"
+msgstr "Correcció de pols desactivada"
+
+msgid "Dust correction on"
+msgstr "Correcció de pols activada"
+
 msgid "Dust on the film is dark in the scan"
 msgstr "La pols sobre la pel·lícula es veu fosca a l’escaneig"
+
+msgid "Dust removal and originals"
+msgstr "Neteja de pols i originals"
 
 msgid "Dust removal is off: turn it on in the Detail page to see the masks work"
 msgstr "Activa la neteja de pols a «Detall» per veure l’efecte de les màscares"
@@ -857,6 +908,9 @@ msgstr "Perfil creat amb una carta IT8 per a diapositives. Els rodets nous faran
 msgid "From the open scan of film base and a step wedge"
 msgstr "Amb l’escaneig obert de la base de la pel·lícula i la falca de grisos"
 
+msgid "Full, unedited TIFF with the infrared channel if captured."
+msgstr "TIFF complet sense editar, amb el canal IR si s’ha capturat."
+
 msgid "Full-quality view of what is on screen, at 1:1 or more"
 msgstr "Mostra amb la màxima qualitat a una ampliació del 100 % o superior"
 
@@ -883,6 +937,9 @@ msgstr "Google Fotos"
 
 msgid "Grain, Noise and Local Contrast"
 msgstr "Gra, soroll i contrast local"
+
+msgid "Grayscale PNG. White shows the repair areas, even if correction is off."
+msgstr "PNG en escala de grisos. El blanc marca les zones que es repararien, fins i tot amb la correcció desactivada."
 
 msgid "Green"
 msgstr "Verd"
@@ -922,6 +979,9 @@ msgstr "Un valor més alt detecta marques petites i tènues"
 
 msgid "Highest resolution, 16-bit TIFF in Adobe RGB, plus the raw scan"
 msgstr "Màxima resolució en TIFF de 16 bits amb Adobe RGB i l’original"
+
+msgid "Highlight the areas to repair without changing the export"
+msgstr "Ressalta les zones que es corregirien sense canviar l’exportació"
 
 msgid "Highlights"
 msgstr "Llums"
@@ -1040,6 +1100,9 @@ msgstr "JPEG en sRGB, costat llarg de 3000 píxels"
 msgid "Keep"
 msgstr "Conserva"
 
+msgid "Keep all edits except dust removal."
+msgstr "Conserva tots els ajustos llevat de la neteja de pols."
+
 msgid "Keep each photo’s setting"
 msgstr "Conserva l’opció de cada foto"
 
@@ -1063,6 +1126,9 @@ msgstr "Diapositiva Kodachrome"
 
 msgid "Kodachrome blocks infrared like the picture, so use the software method"
 msgstr "El Kodachrome bloqueja l’infraroig. Fes servir el mètode per programari."
+
+msgid "Kodachrome blocks infrared. Dust detection uses software."
+msgstr "El Kodachrome bloqueja els infrarojos. La pols es detecta per programari."
 
 msgid "Kodachrome slide"
 msgstr "Diapositiva Kodachrome"
@@ -1175,6 +1241,9 @@ msgstr "Marca"
 msgid "Mark Colour"
 msgstr "Color de les marques"
 
+msgid "Mask"
+msgstr "Màscara"
+
 msgid "Masks"
 msgstr "Màscares"
 
@@ -1277,6 +1346,9 @@ msgstr "Fotograma següent"
 msgid "No available scanners found. Check the connection and try again."
 msgstr "No s’ha trobat cap escàner disponible. Comprova la connexió i torna-ho a provar."
 
+msgid "No dust detection for these frames."
+msgstr "Aquests fotogrames no tenen detecció de pols."
+
 msgid "No frame has been scanned yet"
 msgstr "Encara no s’ha escanejat cap fotograma"
 
@@ -1349,6 +1421,9 @@ msgstr "Un canal de gris per a pel·lícula en blanc i negre"
 msgid "Only changed fields are applied. Mixed values are shown as empty."
 msgstr "Només s’aplicaran els camps modificats. Els camps amb valors diferents es mostren buits."
 
+msgid "Only for this export. Only the main photo is sent to online services."
+msgstr "Aquests ajustos s’apliquen a aquest lot. Si actives l’enviament, només es pujarà la foto principal."
+
 msgid "Only for this export. The local file is always kept."
 msgstr "Només per a aquesta exportació. Sempre es conserva el fitxer local."
 
@@ -1409,6 +1484,9 @@ msgstr "Sortida"
 msgid "Output Folder"
 msgstr "Carpeta de sortida"
 
+msgid "PNG for {available} of {total} photos with dust detection."
+msgstr "Es desarà un PNG per a cada foto amb detecció de pols ({available} de {total})."
+
 msgid "Paint over a mask stroke to remove it"
 msgstr "Pinta sobre un traç de la màscara per eliminar-lo"
 
@@ -1450,6 +1528,9 @@ msgstr "El 100 % correspon al mesurament. Un valor més alt accentua el gra."
 
 msgid "Percent…"
 msgstr "Percentatge…"
+
+msgid "Photo version"
+msgstr "Versió de la foto"
 
 msgid "Photographer"
 msgstr "Fotògraf"
@@ -1540,6 +1621,12 @@ msgstr "Previsualitza la pel·lícula (Ctrl+R)"
 
 msgid "Preview the film first"
 msgstr "Primer genera una vista prèvia de la pel·lícula"
+
+msgid "Preview with dust removal (Ctrl+B)"
+msgstr "Mostra la foto amb la pols corregida (Ctrl+B)"
+
+msgid "Preview without dust removal (Ctrl+B)"
+msgstr "Mostra la foto sense eliminar la pols (Ctrl+B)"
 
 msgid "Previewed"
 msgstr "Vista prèvia a punt"
@@ -1646,6 +1733,9 @@ msgstr "Canvia el nom del fotograma"
 msgid "Replace photo-specific values only for the fields you change here."
 msgstr "Substitueix els valors de cada foto només als camps que canviïs aquí."
 
+msgid "Requires an infrared scan or software detection."
+msgstr "Cal un escaneig amb infrarojos o detecció per programari."
+
 msgid "Reset"
 msgstr "Restableix"
 
@@ -1732,6 +1822,18 @@ msgstr "Desa i crea"
 
 msgid "Save changes"
 msgstr "Desa els canvis"
+
+msgid "Save dust mask"
+msgstr "Desa la màscara de pols"
+
+msgid "Save original scan"
+msgstr "Desa l’escaneig original"
+
+msgid "Save the corrected photo and a local copy without dust removal."
+msgstr "Desa la foto corregida i una còpia local sense netejar."
+
+msgid "Save this choice for future exports. The original scan and mask are kept either way."
+msgstr "Desa la tria per a les properes exportacions. Es conserven l’original i la màscara."
 
 msgid "Save this roll and start another (Ctrl+N)"
 msgstr "Desa aquest rodet i comença’n un altre (Ctrl+N)"
@@ -2177,6 +2279,9 @@ msgstr "Torna-ho a provar"
 msgid "Try the upload again"
 msgstr "Torna a provar la pujada"
 
+msgid "Turn off to start new rolls without dust removal. You can still capture infrared and use the mask later."
+msgstr "Desactiva-la per començar els rodets sense netejar la pols. Podràs capturar infrarojos i fer servir la màscara més endavant."
+
 msgid "Turn the picture"
 msgstr "Gira la imatge"
 
@@ -2231,6 +2336,9 @@ msgstr "Torna als valors del rodet"
 msgid "Use the Protect, Heal and Unmask tools in the bottom bar. Protect keeps dust removal off fine detail; Heal repairs where you paint."
 msgstr "Fes servir les eines de la barra inferior. «Protegeix» conserva el detall fi, «Repara» corregeix allà on pintis i «Esborra la màscara» elimina traços."
 
+msgid "Use the correction saved for each photo."
+msgstr "Fes servir la correcció desada a cada foto."
+
 msgid "Use the final Immich server address. Redirects are disabled."
 msgstr "Fes servir l’adreça final de l’Immich. Les redireccions estan desactivades."
 
@@ -2254,6 +2362,9 @@ msgstr "Espera que acabi l’exportació o la pujada abans de tancar."
 
 msgid "Wait for the current scan, import or analysis to finish"
 msgstr "Espera que acabi l’escaneig, la importació o l’anàlisi en curs"
+
+msgid "Wait for the upload to finish before changing accounts."
+msgstr "Espera que acabi l’enviament per canviar de compte."
 
 msgid "Wait for the upload to finish before disconnecting."
 msgstr "Espera que acabi la pujada per desconnectar-te."

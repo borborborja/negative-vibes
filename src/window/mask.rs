@@ -53,7 +53,7 @@ impl Window {
         self.queue_overlay();
     }
 
-    fn queue_overlay(&self) {
+    pub(super) fn queue_overlay(&self) {
         if let Some(a) = self.imp().frame_overlay.borrow().as_ref() {
             a.queue_draw();
         }
@@ -97,6 +97,11 @@ impl Window {
 
     /// Draw the frame's strokes, and the one being painted, on the canvas.
     pub(super) fn draw_strokes(&self, cr: &gtk::cairo::Context, (cx, cy, cw, ch): (f64, f64, f64, f64), (iw, ih): (f64, f64)) {
+        // The before and after pictures must be unobstructed when the
+        // brush is put away. Strokes remain editable on the frame.
+        if !is_mask_tool(self.imp().canvas_tool.get()) {
+            return;
+        }
         let o = self.orientation();
         let (exclude, include) = self.imp().proc_params.borrow().as_ref().map(|p| (p.dust.exclude.clone(), p.dust.include.clone())).unwrap_or_default();
         // The scan's long side in canvas pixels: the brush radius is a fraction of it.
