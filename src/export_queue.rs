@@ -42,6 +42,14 @@ pub struct BatchFiles {
     pub mask: bool,
 }
 
+/// A standalone retouching pair never changes the frame's export state
+/// or goes to an online service.
+#[derive(Clone, Copy, Debug)]
+pub enum ExportKind {
+    Pictures(BatchFiles),
+    DustPair,
+}
+
 enum Companion {
     Before,
     Mask,
@@ -103,7 +111,7 @@ pub struct ExportJob {
     /// What a DNG says about the picture and its scan.
     pub dng: Option<nv_export::dng::DngInfo>,
     pub settings: ExportSettings,
-    pub files: BatchFiles,
+    pub kind: ExportKind,
     /// Folder (created if missing) and file name without extension.
     pub dir: PathBuf,
     pub stem: String,
@@ -297,7 +305,7 @@ fn worker(rx: Receiver<Cmd>, events: Sender<ExportEvent>, control: Arc<Control>,
         *control.running.lock().unwrap_or_else(|e| e.into_inner()) = None;
         control.cancelled.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
         let uploadable = match (&result, &job.upload) {
-            (Ok((report, _)), Some(spec)) => Some((report.path.clone(), spec.clone())),
+            (Ok((report, _)), Some(spec)) if matches!(job.kind, ExportKind::Pictures(_)) => Some((report.path.clone(), spec.clone())),
             _ => None,
         };
         let event = match result {
@@ -340,15 +348,6 @@ fn run(job: &ExportJob, events: &Sender<ExportEvent>, cancel: &AtomicBool) -> Re
         None => raw,
     };
 
-    // The measured values are fixed from a reduced copy, as in the editor.
-    let proxy = Proxy::from_raw(&raw, DEFAULT_PROXY_PIXELS);
-    let files = job.files.for_frame(job.settings.format, params.can_detect_dust(raw.channels == 4));
-    let mode = files.mode(params.dust.mode);
-    // The mask needs registration even when the picture keeps its dust.
-    params.dust.mode = if files.mask { DustMode::Correct } else { mode };
-    let mut frozen = freeze(&proxy, &params);
-    frozen.dust.mode = mode;
-
     let id = job.id;
     let last = std::cell::Cell::new(-1.0f32);
     let progress = |f: f32| {
@@ -357,6 +356,19 @@ fn run(job: &ExportJob, events: &Sender<ExportEvent>, cancel: &AtomicBool) -> Re
             let _ = events.send_blocking(ExportEvent::Progress { id, fraction: f });
         }
     };
+    let ExportKind::Pictures(files) = job.kind else {
+        return nv_export::export_dust_pair(&raw, &params, job.orientation, job.angle, &job.dir, &job.stem, &progress, cancel).map(|(photo, mask)| (photo, vec![mask]));
+    };
+
+    // The measured values are fixed from a reduced copy, as in the editor.
+    let proxy = Proxy::from_raw(&raw, DEFAULT_PROXY_PIXELS);
+    let files = files.for_frame(job.settings.format, params.can_detect_dust(raw.channels == 4));
+    let mode = files.mode(params.dust.mode);
+    // The mask needs registration even when the picture keeps its dust.
+    params.dust.mode = if files.mask { DustMode::Correct } else { mode };
+    let mut frozen = freeze(&proxy, &params);
+    frozen.dust.mode = mode;
+
     let picture = |params: &ProcessParams, dest: &std::path::Path, progress: &dyn Fn(f32)| {
         export_image_full(&raw, params, job.orientation, job.angle, job.xmp.as_deref(), job.dng.as_ref(), &job.settings, dest, progress, cancel)
     };
@@ -460,7 +472,7 @@ mod tests {
             xmp: None,
             dng: None,
             settings: ExportSettings { bit_depth: 8, ..Default::default() },
-            files: BatchFiles::default(),
+            kind: ExportKind::Pictures(BatchFiles::default()),
             dir: dir.to_owned(),
             stem: "roll-01".into(),
             upload: None,
@@ -528,7 +540,7 @@ mod tests {
         let mut job = job(1, &dir, scan.clone());
         job.params.dust.mode = DustMode::Off;
         job.params.dust.include.push(nv_process::Stroke { points: vec![[0.5, 0.5]], radius: 0.03 });
-        job.files = BatchFiles { version: PhotoVersion::Both, original: true, mask: true };
+        job.kind = ExportKind::Pictures(BatchFiles { version: PhotoVersion::Both, original: true, mask: true });
         let occupied = dir.join("roll-01-mask.png");
         std::fs::write(&occupied, b"saved mask").unwrap();
         let (tx, _) = async_channel::unbounded();
@@ -549,10 +561,36 @@ mod tests {
             (PhotoVersion::After, DustMode::Off, &after.path),
         ] {
             job.params.dust.mode = mode;
-            job.files = BatchFiles { version, ..Default::default() };
+            job.kind = ExportKind::Pictures(BatchFiles { version, ..Default::default() });
             let (one, extras) = run(&job, &tx, &cancel).unwrap();
             assert!(extras.is_empty() && bytes(&one.path) == bytes(expected), "{version:?} / {mode:?}");
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_imported_alpha_channel_does_not_produce_an_infrared_mask() {
+        let dir = scratch("alpha");
+        std::fs::create_dir_all(&dir).unwrap();
+        let scan = dir.join("alpha.tif");
+        let mut raw = nv_image::FrameBuf::new(72, Some(60), 8, 4);
+        raw.append(&[150, 100, 120, 255].repeat(72 * 60));
+        nv_store::RawWriter::write_scan(&raw, &scan).unwrap();
+        let mut job = job(1, &dir, scan.clone());
+        job.params.dust.ignore_fourth_channel = true;
+        job.kind = ExportKind::Pictures(BatchFiles { version: PhotoVersion::Both, original: true, mask: true });
+        let (tx, _) = async_channel::unbounded();
+        let cancel = AtomicBool::new(false);
+        let (photo, extras) = run(&job, &tx, &cancel).unwrap();
+        assert!(photo.path.is_file());
+        assert_eq!(extras, [dir.join("roll-01-original.tif")]);
+        assert_eq!(std::fs::read(&extras[0]).unwrap(), std::fs::read(scan).unwrap());
+        job.kind = ExportKind::DustPair;
+        assert!(matches!(run(&job, &tx, &cancel), Err(ExportError::InfraredUnavailable)));
+        job.params.dust.method = nv_process::DustMethod::Software;
+        let (_, extras) = run(&job, &tx, &cancel).unwrap();
+        assert_eq!(extras.len(), 1);
+        assert!(extras[0].is_file());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

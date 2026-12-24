@@ -77,7 +77,7 @@ impl Window {
             c.bar.set_visible(false);
             return;
         };
-        let key = (self.selected(), p.dust_method(), p.dust.mode);
+        let key = (self.selected(), p.dust.method, p.dust.mode);
         if c.saved.replace(Some(key)) != Some(key) {
             c.view.set(p.dust.mode);
             self.invalidate_comparison();
@@ -95,12 +95,13 @@ impl Window {
             tr("Correct the roll")
         } else if multi {
             tr("Correct selection")
-        } else if p.dust_method() == DustMethod::Infrared && proxy.as_ref().is_some_and(|px| px.ir.is_some()) {
+        } else if p.uses_infrared() && proxy.as_ref().is_some_and(|px| px.ir.is_some()) {
             tr("Apply IR correction")
         } else {
             tr("Apply dust removal")
         };
         c.apply.set_label(Some(label));
+        c.apply.set_sensitive(p.dust.method != DustMethod::Infrared || !p.dust.include.is_empty() || self.selection_allows_ir());
         c.apply.set_active(active);
         c.apply.set_inconsistent(
             multi

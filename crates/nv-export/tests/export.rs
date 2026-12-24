@@ -67,6 +67,59 @@ fn export_oriented(raw: &FrameBuf, p: &ProcessParams, o: Orientation, s: &Export
 }
 
 #[test]
+fn dust_pair_keeps_photo_untouched_and_places_mask_in_export_coordinates() {
+    let dir = scratch("dust-pair");
+    let mut raw = FrameBuf::new(544, Some(64), 8, 4);
+    raw.append(&[150, 100, 90, 200].repeat(544 * 64));
+    let mut p = default_params_for(&builtin_profiles()[0]);
+    p.dust.mode = nv_process::DustMode::Mark;
+    p.dust.include.push(nv_process::Stroke { points: vec![[0.25, 0.75]], radius: 0.01 });
+    let orient = Orientation { rotation: 1, flip_h: true, flip_v: false };
+    let cancel = AtomicBool::new(false);
+    let (photo, mask) = nv_export::export_dust_pair(&raw, &p, orient, 0.0, &dir, "frame", &|_| {}, &cancel).unwrap();
+    let (w, h, ct, px, profile) = tiff_pixels(&photo.path);
+    assert_eq!((w, h, ct), (64, 544, tiff::ColorType::RGB(16)));
+    assert_eq!(profile.unwrap(), icc::rgb_profile(ColourSpace::Srgb));
+    p.dust.mode = nv_process::DustMode::Off;
+    let plain = freeze(&Proxy::from_raw(&raw, usize::MAX), &p);
+    let reference = export_oriented(&raw, &plain, orient, &ExportSettings::default(), &dir, "plain.tif");
+    assert_eq!(px, tiff_pixels(&reference).3);
+    let mut decoder = png::Decoder::new(std::fs::File::open(&mask).unwrap()).read_info().unwrap();
+    assert!(decoder.info().icc_profile.is_none() && decoder.info().exif_metadata.is_none());
+    let mut data = vec![0; decoder.output_buffer_size()];
+    let info = decoder.next_frame(&mut data).unwrap();
+    assert_eq!((info.width, info.height, info.color_type, info.bit_depth), (w, h, png::ColorType::Grayscale, png::BitDepth::Eight));
+    assert!(data.iter().all(|v| matches!(v, 0 | 255)));
+    let (x, y) = orient.output_of(136, 48, 544, 64);
+    assert_eq!(data[y * w as usize + x], 255);
+    assert_eq!(data[0], 0);
+
+    // Repeating the operation never replaces either member of a pair.
+    let (second, other_mask) = nv_export::export_dust_pair(&raw, &p, orient, 2.0, &dir, "frame", &|_| {}, &cancel).unwrap();
+    assert_ne!(photo.path.parent(), second.path.parent());
+    assert!(photo.path.exists() && second.path.exists() && mask.exists() && other_mask.exists());
+    // A stored IR channel cannot override a later change of film type.
+    p.image_type = nv_process::ImageType::Positive;
+    assert!(matches!(nv_export::export_dust_pair(&raw, &p, orient, 0.0, &dir, "slide", &|_| {}, &cancel), Err(ExportError::InfraredUnavailable)));
+    assert!(!dir.join("slide-dust").exists());
+}
+
+#[test]
+fn dust_pair_checks_infrared_and_cleans_up_on_cancel() {
+    let dir = scratch("dust-cancel");
+    let mut raw = FrameBuf::new(96, Some(64), 8, 3);
+    raw.append(&[150; 96 * 64 * 3]);
+    let mut p = default_params_for(&builtin_profiles()[0]);
+    let cancel = AtomicBool::new(false);
+    let run = |p: &ProcessParams, stem| nv_export::export_dust_pair(&raw, p, Orientation::IDENTITY, 0.0, &dir, stem, &|f| cancel.store(f >= 0.5, Ordering::Relaxed), &cancel);
+    assert!(matches!(run(&p, "frame"), Err(ExportError::InfraredUnavailable)));
+    p.dust.method = nv_process::DustMethod::Software;
+    assert!(run(&p, "../elsewhere").is_err());
+    assert!(matches!(run(&p, "frame"), Err(ExportError::Cancelled)));
+    assert_eq!(std::fs::read_dir(dir).unwrap().count(), 0);
+}
+
+#[test]
 fn a_16_bit_tiff_matches_the_render_and_carries_its_profile() {
     let (raw, frozen, reference) = tulip();
     let dir = scratch("tiff16");
@@ -820,11 +873,15 @@ fn a_missing_ir_plane_or_cancelled_mask_leaves_no_file() {
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
     write(&params, false).unwrap();
     assert_eq!(read_mask(&dest).2.len(), 88 * 77);
-    // The automatic Kodachrome fallback must provide the same software mask.
-    let software = read_mask(&dest);
+    // A slide cannot gain an infrared mask, even from a four-plane scan.
+    std::fs::remove_file(&dest).unwrap();
     params.image_type = nv_process::params::ImageType::Kodachrome;
     params.dust.method = nv_process::DustMethod::Infrared;
-    write(&params, false).unwrap();
-    assert_eq!(read_mask(&dest), software);
+    assert!(matches!(write(&params, false), Err(ExportError::Empty)));
+    let mut ir = FrameBuf::new(88, Some(77), 8, 4);
+    ir.append(&vec![128; 88 * 77 * 4]);
+    let result = nv_export::export_dust_mask(&ir, &params, Orientation::IDENTITY, 0.0, &ExportSettings::default(), &dest, &|_| {}, &AtomicBool::new(false));
+    assert!(matches!(result, Err(ExportError::Empty)));
+    assert!(!dest.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }

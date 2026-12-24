@@ -120,7 +120,7 @@ msgid "Alignment"
 msgstr "Alineación"
 
 msgid "All Scanned Frames"
-msgstr "Todos los fotogramas escaneados"
+msgstr "Todos los escaneados"
 
 msgid "All files"
 msgstr "Todos los archivos"
@@ -409,9 +409,6 @@ msgstr "Rueda de balance de color"
 
 msgid "Colour negative"
 msgstr "Negativo en color"
-
-msgid "Colour scan running"
-msgstr "Escaneando en color"
 
 msgid "Compare before and after dust removal"
 msgstr "Comparar antes y después de la limpieza"
@@ -815,6 +812,9 @@ msgstr "Fotograma"
 msgid "Film type"
 msgstr "Tipo de película"
 
+msgid "Final scan"
+msgstr "Escaneo final"
+
 msgid "Find the frames on the preview (Ctrl+Shift+F)"
 msgstr "Detectar fotogramas en la vista previa (Ctrl+Mayús+F)"
 
@@ -851,11 +851,8 @@ msgstr "Seguir el sistema"
 msgid "For JPEG, PNG and TIFF"
 msgstr "Para JPEG, PNG y TIFF"
 
-msgid "For dust and scratch removal. Adds a second pass; silver black and white film blocks infrared."
-msgstr "Añade una pasada para quitar polvo y arañazos. La película en blanco y negro con plata bloquea los infrarrojos."
-
-msgid "For dust removal; silver black and white film blocks infrared"
-msgstr "Para eliminar polvo. La película de blanco y negro con plata bloquea los infrarrojos."
+msgid "For dust and scratch removal on colour negatives only. Adds a second pass."
+msgstr "Solo para negativos de color. Añade una pasada para detectar polvo y arañazos."
 
 msgid "For shadows, midtones and highlights separately"
 msgstr "Por separado para sombras, tonos medios y luces"
@@ -1079,6 +1076,12 @@ msgstr "Infrarrojo"
 msgid "Infrared channel available"
 msgstr "Canal infrarrojo disponible"
 
+msgid "Infrared is only available for colour negatives. Use software dust removal."
+msgstr "El infrarrojo solo está disponible para negativos de color. Usa la limpieza de polvo por software."
+
+msgid "Infrared masks require colour negatives scanned with infrared. For other frames, choose Software in Detail."
+msgstr "Las máscaras por infrarrojos requieren negativos de color escaneados con infrarrojos. Para otros fotogramas, elige Software en Detalle."
+
 msgid "Infrared needs the infrared plane; software looks for specks in the picture itself"
 msgstr "El método por infrarrojos requiere ese canal. El método por software busca motas en la propia imagen."
 
@@ -1123,12 +1126,6 @@ msgstr "Palabras clave"
 
 msgid "Kodachrome Slide"
 msgstr "Diapositiva Kodachrome"
-
-msgid "Kodachrome blocks infrared like the picture, so use the software method"
-msgstr "Kodachrome bloquea el infrarrojo. Usa el método por software."
-
-msgid "Kodachrome blocks infrared. Dust detection uses software."
-msgstr "Kodachrome bloquea los infrarrojos. El polvo se detecta por software."
 
 msgid "Kodachrome slide"
 msgstr "Diapositiva Kodachrome"
@@ -1186,6 +1183,9 @@ msgstr "Contraste local"
 
 msgid "Local file saved. Immich: {reason}"
 msgstr "Archivo local guardado. Immich · {reason}"
+
+msgid "Local only. Save a full-size 16-bit TIFF without dust removal and a PNG mask. White marks dust."
+msgstr "Solo en este equipo. Guarda un TIFF de 16 bits a tamaño original sin limpiar y una máscara PNG. El blanco señala el polvo."
 
 msgid "Location"
 msgstr "Ubicación"
@@ -1400,9 +1400,6 @@ msgstr "No se ha podido guardar. {e}"
 msgid "Not signed in"
 msgstr "Sin iniciar sesión"
 
-msgid "Not used for Kodachrome: its dyes block infrared, so the plane cannot show dust. Use software dust removal."
-msgstr "Los tintes Kodachrome bloquean los infrarrojos e impiden detectar el polvo. Usa la limpieza por software."
-
 msgid "Nothing to export: scan the frame first"
 msgstr "Escanea el fotograma antes de exportar"
 
@@ -1529,6 +1526,9 @@ msgstr "El 100 % corresponde a la medición. Un valor mayor acentúa el grano."
 msgid "Percent…"
 msgstr "Porcentaje…"
 
+msgid "Photo and dust mask"
+msgstr "Foto y máscara para retoque (16 bits)"
+
 msgid "Photo version"
 msgstr "Versión de la foto"
 
@@ -1607,11 +1607,11 @@ msgstr "Resolución de la vista previa"
 msgid "Preview When the Scanner Is Ready"
 msgstr "Vista previa al conectar el escáner"
 
+msgid "Preview only"
+msgstr "Solo vista previa"
+
 msgid "Preview ready. {frames} frame(s) found. Check the frame rectangles on the picture, then press Next."
 msgstr "Vista previa lista. Fotogramas detectados · {frames}. Revisa los encuadres y pulsa «Siguiente»."
-
-msgid "Preview running"
-msgstr "Generando vista previa"
 
 msgid "Preview the film"
 msgstr "Previsualizar la película"
@@ -1630,9 +1630,6 @@ msgstr "Ver la foto sin limpiar el polvo (Ctrl+B)"
 
 msgid "Previewed"
 msgstr "Vista previa lista"
-
-msgid "Previewing the next frame first"
-msgstr "Generando la vista previa del siguiente fotograma"
 
 msgid "Previewing the target, then scanning it"
 msgstr "Generando la vista previa de la carta antes del escaneo"
@@ -1862,9 +1859,6 @@ msgstr "Escanear todos los fotogramas"
 msgid "Scan Another Roll"
 msgstr "Escanear otro carrete"
 
-msgid "Scan Next Frame"
-msgstr "Escanear el siguiente"
-
 msgid "Scan Now"
 msgstr "Escanear ahora"
 
@@ -1901,9 +1895,6 @@ msgstr "Ha terminado el escaneo, pero no hay un carrete donde guardarlo"
 msgid "Scan of the Target"
 msgstr "Escaneo de la carta"
 
-msgid "Scan starting"
-msgstr "Iniciando escaneo"
-
 msgid "Scan the current frame (Ctrl+Return)"
 msgstr "Escanear el fotograma actual (Ctrl+Intro)"
 
@@ -1922,6 +1913,9 @@ msgstr "Escaneo reciente · {}"
 msgid "Scanned {n} frames"
 msgstr "Se han escaneado {n} fotogramas"
 
+msgid "Scanner"
+msgstr "Escáner"
+
 msgid "Scanner Blur"
 msgstr "Desenfoque del escáner"
 
@@ -1937,9 +1931,6 @@ msgstr "Escáner detectado · {scanner}"
 msgid "Scanner name (automatic if empty)"
 msgstr "Nombre del escáner (automático si se deja vacío)"
 
-msgid "Scanner settings"
-msgstr "Escáner"
-
 msgid "Scanning"
 msgstr "Escaneo"
 
@@ -1949,6 +1940,12 @@ msgstr "Escaneando fotograma {idx} ({n} de {})"
 msgid "Scanning this frame"
 msgstr "Escaneando este fotograma"
 
+msgid "Scanning without infrared. Only colour negatives support infrared."
+msgstr "Escaneando sin infrarrojos. La captura infrarroja solo está disponible para negativos de color."
+
+msgid "Scanning…"
+msgstr "Escaneando…"
+
 msgid "Scans averaged to lower the noise (4 samples halve it); each is a full scan"
 msgstr "Se promedian los escaneos para reducir el ruido. Cuatro muestras lo reducen a la mitad. Cada una requiere un escaneo completo."
 
@@ -1956,7 +1953,7 @@ msgid "Select All"
 msgstr "Seleccionar todo"
 
 msgid "Selected Frames"
-msgstr "Fotogramas seleccionados"
+msgstr "Selección"
 
 msgid "Selected frames ({count})"
 msgstr "Selección ({count})"
@@ -2444,11 +2441,11 @@ msgstr "Alejar"
 msgid "Zoom to 1:1 or more for the full-quality view"
 msgstr "Amplía al 100 % o más para ver la imagen a máxima calidad"
 
+msgid "\nAfter each scan, advance the film and choose the final scan in the banner. A preview runs first."
+msgstr "\nTras cada escaneo, avanza la película y elige el escaneo final en el aviso. Primero se genera una vista previa."
+
 msgid "\nThe scanner has not answered for 30 seconds. Press Stop, switch the scanner off and on again, and try again."
 msgstr "\nEl escáner lleva 30 segundos sin responder. Pulsa «Detener», apágalo, enciéndelo y vuelve a intentarlo."
-
-msgid "\nThis scanner takes one frame at a time: after each scan, move the film to the next frame and press Scan Next Frame in the banner."
-msgstr "\nEste escáner admite un fotograma cada vez. Tras cada escaneo, avanza la película y pulsa «Escanear el siguiente» en el aviso."
 
 msgid "frame {n}"
 msgstr "fotograma {n}"

@@ -18,6 +18,11 @@ pub enum ImageType {
 }
 
 impl ImageType {
+    /// Only colour negatives can use the infrared pass and its dust mask.
+    pub fn supports_infrared(self) -> bool {
+        self == ImageType::ColourNegative
+    }
+
     /// Slides, which are not inverted.
     pub fn is_positive(self) -> bool {
         matches!(self, ImageType::Positive | ImageType::Kodachrome)
@@ -84,7 +89,7 @@ pub struct ProcessParams {
     pub profile: FilmProfile,
     pub conversion: ConversionParams,
     pub tone: ToneParams,
-    /// Infrared dust removal (stage 2).
+    /// Dust removal (stage 2).
     #[serde(default)]
     pub dust: DustParams,
     /// Deconvolution against the scanner's measured spread function (stage 3b),
@@ -103,19 +108,18 @@ pub struct ProcessParams {
 }
 
 impl ProcessParams {
-    /// Kodachrome's dyes also block infrared. Use the same software
-    /// fallback for the picture, comparison, and exported repair mask.
-    pub fn dust_method(&self) -> crate::DustMethod {
-        if self.image_type == ImageType::Kodachrome { crate::DustMethod::Software } else { self.dust.method }
+    /// Whether this detector and film can use an infrared plane if present.
+    pub fn uses_infrared(&self) -> bool {
+        self.image_type.supports_infrared() && self.dust.method == crate::DustMethod::Infrared && !self.dust.ignore_fourth_channel
     }
 
-    pub(crate) fn dust_for_image(&self) -> std::borrow::Cow<'_, DustParams> {
-        let method = self.dust_method();
-        if method == self.dust.method { std::borrow::Cow::Borrowed(&self.dust) } else { std::borrow::Cow::Owned(DustParams { method, ..self.dust.clone() }) }
-    }
-
-    /// A repair brush can supply the mask even without a detector.
+    /// The current detector or brush can produce a mask even with correction off.
     pub fn can_detect_dust(&self, has_ir: bool) -> bool {
-        self.dust_method() == crate::DustMethod::Software || has_ir || !self.dust.include.is_empty()
+        self.dust.method == crate::DustMethod::Software || (has_ir && self.uses_infrared()) || !self.dust.include.is_empty()
+    }
+
+    /// The render and its tile margins must agree, including for manual repairs.
+    pub(crate) fn dust_active(&self, has_ir: bool) -> bool {
+        self.dust.mode != crate::DustMode::Off && self.can_detect_dust(has_ir)
     }
 }

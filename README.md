@@ -14,6 +14,8 @@ Esta bifurcación de [Negative Vibes de Christian Schaller](https://github.com/c
 
 ### Comparar la limpieza de polvo
 
+Para un negativo en color, activa **Capturar infrarrojos** antes del escaneo definitivo. La marca **IR** junto al fotograma confirma que se guardó el canal. Para negativos en blanco y negro, diapositivas o fotos sin canal IR, puedes elegir la detección por software en **Detalle**.
+
 Debajo de la foto, usa **Antes** y **Después** o pulsa **Ctrl+B** para comparar con el mismo zoom. **Máscara** muestra dónde se repararía el polvo. Para conservar la imagen revelada sin limpiar, desmarca **Aplicar corrección IR**. Puedes volver a marcarla o deshacer el cambio con **Ctrl+Z**.
 
 Para empezar así en los carretes nuevos, ve a **Preferencias → Escaneo**, deja activo **Capturar infrarrojos** y desactiva **Aplicar corrección IR**. Si ya se había exportado una foto automáticamente, vuelve a exportarla para obtener la versión elegida.
@@ -29,6 +31,8 @@ En **Exportar → Limpieza de polvo y originales** puedes elegir estos archivos 
 | Guardar máscara de polvo | Crea `-mask.png` incluso con la limpieza desactivada. El blanco marca las zonas de reparación. |
 
 Solo la foto principal se envía a Immich o Google Fotos si activas el envío. El DNG se guarda sin revelar. Las fotos sin detección de polvo se exportan sin máscara ni segunda versión.
+
+Para retocar la foto en otro programa, activa **Foto y máscara para retoque (16 bits)**. Obtendrás una carpeta local con un TIFF revelado sin limpieza a tamaño completo y un PNG en blanco y negro con las mismas dimensiones. Esta opción mantiene los ajustes habituales de exportación y no envía archivos.
 
 ![Máscara de polvo sobre un negativo de prueba y controles para comparar y elegir la corrección](screenshots/mascara-ir-es.png)
 
@@ -49,13 +53,13 @@ The scan is kept exactly as the scanner delivered it (16-bit, linear, with the i
 plane when the scanner has one). Everything else is a stack of settings applied on top, so
 you can change your mind about the look at any time and export again.
 
-Press **Ctrl+B** to compare dust removal at the same zoom or choose **Mask** to inspect the repair areas. Clear **Apply IR correction** to keep an uncorrected picture. Under **Preferences → Scanning**, the same switch sets the default for new rolls independently of infrared capture. **Export** can save both developed versions, the full original TIFF and a separate grayscale mask. Only the main output is eligible for upload.
+Infrared capture and processing are available for colour negatives. Choose software detection explicitly for other film types. Press **Ctrl+B** to compare dust removal at the same zoom or choose **Mask** to inspect the repair areas. Clear **Apply IR correction** to keep an uncorrected picture. Under **Preferences → Scanning**, the same switch sets the default for new rolls independently of infrared capture. **Export** can save both developed versions, the full original TIFF and a separate grayscale mask. Only the main output is eligible for upload. **Photo and dust mask** saves a separate local pair for retouching, with a full-size, 16-bit TIFF and a matching binary PNG.
 
 ## Scanner support
 
 The standard Flatpak includes both the [dedicated GL128 backend](https://github.com/cschalle/OpticFilm8200i-sane) and Genesys. **Choose Scanner** lists the reported resolutions and infrared capability. On a manual holder, advance the film only when prompted.
 
-- Original Plustek OpticFilm 8200i (USB `07b3:130d`). Genesys can expose two transparency sources. When available, the app requests a separate grey infrared pass and reapplies resolution, depth and crop. A physical GL845 with SANE 1.4.0 reported 16 bits, 900/1800/3600/7200 dpi, a 36.33 × 25 mm window and separate infrared. We verified the source change with a simulator. Optical registration still needs checking with film.
+- Original Plustek OpticFilm 8200i (USB `07b3:130d`). Genesys can expose two transparency sources. The GL845 needs RGB mode on the separate infrared source. Negative Vibes verifies the source, reapplies resolution, depth and crop, and extracts the middle CCD line. The [scanner test](https://github.com/borborborja/negative-vibes/commit/b89d026) recorded two 16-bit passes of 10,288 × 7,086 pixels at 7200 dpi. Alignment uses dust marks shared by the two passes.
 - Newer revision (USB `07b3:1825`). The existing `plustek8200i` driver delivers colour and infrared as successive frames. Where both backends claim the same USB address the dedicated backend takes precedence.
 - Other SANE devices use their advertised options and `data/devices.toml`. Software dust removal is available without an infrared channel.
 

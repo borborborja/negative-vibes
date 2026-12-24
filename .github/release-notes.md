@@ -15,6 +15,7 @@ El archivo `SHA256SUMS` permite comprobar la descarga con `sha256sum --ignore-mi
 - Usa **Antes**, **Después** y **Máscara** debajo de la foto. **Ctrl+B** alterna la vista sin cambiar lo que se exportará. Desmarca **Aplicar corrección IR** para conservar la foto sin limpiar.
 - En **Preferencias → Escaneo** puedes dejar la captura infrarroja activada y comenzar los nuevos carretes sin corrección automática.
 - **Ctrl+E** permite guardar ambas versiones, el TIFF original con sus canales y una máscara PNG independiente. Solo el archivo principal se envía a los servicios que actives.
+- **Foto y máscara para retoque (16 bits)** guarda un TIFF revelado sin limpiar y una máscara en blanco y negro para trabajar en otro editor. Los dos archivos se quedan en tu equipo.
 - Abre **Preferencias → Immich** para configurar el servidor y las credenciales. Si eliges recordar el acceso, la clave API o el token de sesión se guarda en el depósito de claves del sistema.
 
 ### Otros controles
@@ -24,6 +25,6 @@ El archivo `SHA256SUMS` permite comprobar la descarga con `sha256sum --ignore-mi
 - **Ctrl+I** abre los metadatos del carrete y de la selección. Admite fecha parcial, descripción, escáner, lugar y coordenadas. Si la selección mezcla permisos, puedes conservar la decisión de cada foto o aplicar una opción común. Al exportar puedes excluir todas las ubicaciones.
 - En **Immich** puedes conectar con correo y contraseña, clave API o token de sesión, elegir o crear un álbum y editar su nombre y descripción. Activa el envío en **Exportar**.
 - En **Preferencias** puedes elegir castellano, català, inglés o el idioma del sistema. Reinicia para aplicar el cambio.
-- El OpticFilm 8200i original usa `genesys` y solicita una segunda pasada si el controlador ofrece infrarrojos. La revisión GL128 conserva el controlador específico. Se ha verificado la detección en una unidad original de 16 bits a 900, 1800, 3600 y 7200 ppp. La captura y la segunda pasada se han probado por simulación.
+- En el OpticFilm 8200i original, la segunda pasada con Genesys usa el modo RGB para recuperar el canal infrarrojo. La marca **IR** en la lista de fotogramas confirma que se guardó. El programa alinea las dos pasadas mediante las motas compartidas. El infrarrojo se usa con negativos en color. Para los demás tipos de película puedes elegir la detección por software.
 
 El paquete opcional `negative-vibes-portal.flatpak` es experimental y requiere el [portal de escáner](https://github.com/cschalle/flatpak-scanner-portal).

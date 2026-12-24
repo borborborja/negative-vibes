@@ -42,13 +42,13 @@ pub fn freeze(proxy: &Proxy, params: &ProcessParams) -> ProcessParams {
     // The offset of the infrared is a property of the scan: measure it once on
     // the proxy, and every tile uses that.
     if p.dust.mode != DustMode::Off
-        && p.dust_method() == crate::DustMethod::Infrared
+        && p.uses_infrared()
         && p.dust.align
         && p.dust.ir_shift.is_none()
         && let Some(ir) = &proxy.ir
     {
         let f = proxy.factor as f32;
-        let s = crate::dust::estimate_shift_within(&proxy.pixels, ir, proxy.width, proxy.height, proxy.factor, p.dust.align_limit as usize).unwrap_or([0.0, 0.0]);
+        let s = crate::dust::estimate_ir_shift_within(&proxy.pixels, ir, proxy.width, proxy.height, proxy.factor, p.dust.align_limit as usize).unwrap_or([0.0, 0.0]);
         p.dust.ir_shift = Some([s[0] * f, s[1] * f]);
     }
     match p.image_type {
@@ -97,7 +97,8 @@ impl Layer {
             return render_toned(proxy, frozen);
         }
         let (w, h) = (proxy.width, proxy.height);
-        let report = crate::dust::detect_placed(&proxy.pixels, proxy.ir.as_deref(), w, h, &frozen.dust_for_image(), proxy.factor, proxy.origin, proxy.full);
+        let ir = proxy.ir.as_deref().filter(|_| frozen.uses_infrared());
+        let report = crate::dust::detect_placed(&proxy.pixels, ir, w, h, &frozen.dust, proxy.factor, proxy.origin, proxy.full);
         report.map_or_else(|| vec![0.0; w * h], |r| r.mask.into_iter().map(f32::from).collect())
     }
 }
@@ -110,8 +111,7 @@ impl Layer {
 /// either side.
 fn tile(raw: &FrameBuf, frozen: &ProcessParams, x0: usize, y0: usize, w: usize, h: usize, layer: Layer) -> Vec<f32> {
     let channels = layer.channels();
-    let dust_possible = frozen.can_detect_dust(raw.channels == 4);
-    let dust = if layer == Layer::DustMask || (frozen.dust.mode != DustMode::Off && dust_possible) { TILE_MARGIN } else { 0 };
+    let dust = if layer == Layer::DustMask || frozen.dust_active(raw.channels == 4) { TILE_MARGIN } else { 0 };
     let margin = dust.max(crate::detail::margin(&frozen.detail, 1)).max(crate::deconv::margin(&frozen.deconv));
     if margin == 0 {
         return layer.render(&Proxy::from_raw_region(raw, x0, y0, w, h), frozen);

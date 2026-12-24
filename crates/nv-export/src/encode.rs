@@ -36,6 +36,8 @@ pub enum ExportError {
     Cancelled,
     #[error("nothing to export")]
     Empty,
+    #[error("infrared dust masks require a colour negative scanned with infrared")]
+    InfraredUnavailable,
 }
 
 #[derive(Debug, Clone)]
@@ -165,6 +167,65 @@ fn temp_name(dest: &Path) -> PathBuf {
     dest.with_file_name(format!(".{name}.part"))
 }
 
+/// A separate local retouching copy and binary mask. Both use the same
+/// already-cropped scan and geometry. White pixels are the repair targets.
+/// A new directory reserves both names together, including concurrent jobs.
+pub fn export_dust_pair(
+    raw: &FrameBuf,
+    params: &ProcessParams,
+    orientation: Orientation,
+    angle_deg: f32,
+    dir: &Path,
+    stem: &str,
+    progress: &dyn Fn(f32),
+    cancel: &AtomicBool,
+) -> Result<(ExportReport, PathBuf), ExportError> {
+    use nv_process::tiles::freeze;
+    use nv_process::{DEFAULT_PROXY_PIXELS, DustMethod, DustMode, Proxy};
+
+    if params.dust.method == DustMethod::Infrared && (!params.uses_infrared() || raw.channels != 4) {
+        return Err(ExportError::InfraredUnavailable);
+    }
+    if Path::new(stem).file_name() != Some(stem.as_ref()) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "expected a file name").into());
+    }
+    if cancel.load(Ordering::Relaxed) {
+        return Err(ExportError::Cancelled);
+    }
+    let mut detect = params.clone();
+    detect.dust.mode = DustMode::Mark;
+    let detect = freeze(&Proxy::from_raw(raw, DEFAULT_PROXY_PIXELS), &detect);
+    let mut plain = detect.clone();
+    plain.dust.mode = DustMode::Off;
+
+    std::fs::create_dir_all(dir)?;
+    let mut folder = dir.join(format!("{stem}-dust"));
+    let mut n = 1;
+    loop {
+        match std::fs::create_dir(&folder) {
+            Ok(()) => break,
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                n += 1;
+                folder = dir.join(format!("{stem}-dust ({n})"));
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let photo = folder.join(format!("{stem}.tif"));
+    let mask = folder.join(format!("{stem}-dust-mask.png"));
+    let result = (|| {
+        let settings = ExportSettings { embed_metadata: false, ..Default::default() };
+        let report = export_image_straightened(raw, &plain, orientation, angle_deg, &settings, &photo, &|f| progress(0.5 * f), cancel)?;
+        write_dust_mask(raw, &detect, orientation, angle_deg, &settings, &mask, &|f| progress(0.5 + 0.5 * f), cancel, true)?;
+        Ok((report, mask))
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&photo);
+        let _ = std::fs::remove_dir(&folder);
+    }
+    result
+}
+
 /// Render `raw` with `frozen` parameters and write it to `dest`.
 ///
 /// The picture is the whole of `raw`, turned and mirrored as `orientation`
@@ -273,6 +334,22 @@ pub fn export_dust_mask(
     progress: &dyn Fn(f32),
     cancel: &AtomicBool,
 ) -> Result<ExportReport, ExportError> {
+    write_dust_mask(raw, frozen, orientation, angle_deg, settings, dest, progress, cancel, false)
+}
+
+// The standalone retouching pair needs a binary mask. Resized companion
+// masks retain partial coverage for antialiased edges.
+fn write_dust_mask(
+    raw: &FrameBuf,
+    frozen: &ProcessParams,
+    orientation: Orientation,
+    angle_deg: f32,
+    settings: &ExportSettings,
+    dest: &Path,
+    progress: &dyn Fn(f32),
+    cancel: &AtomicBool,
+    binary: bool,
+) -> Result<ExportReport, ExportError> {
     let (pw, ph) = orientation.output_size(raw.width as usize, raw.effective_height() as usize);
     if pw == 0 || ph == 0 || !frozen.can_detect_dust(raw.channels == 4) {
         return Err(ExportError::Empty);
@@ -284,10 +361,10 @@ pub fn export_dust_mask(
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
     let s = ExportSettings { format: ExportFormat::Png, bit_depth: 8, grey: true, embed_metadata: false, embed_profile: false, ..Default::default() };
     let part = temp_name(dest);
+    let mut file = BufWriter::new(File::create_new(&part)?);
     let write = || {
-        let file = BufWriter::new(File::create(&part)?);
         let mut scaler = ((pw, ph) != (w, h)).then(|| Downscaler::new(pw, ph, w, h, 1));
-        write_png(file, &s, w, h, None, None, &mut |sink| {
+        write_png(&mut file, &s, w, h, None, None, &mut |sink| {
             for y in (0..ph).step_by(TILE) {
                 if cancel.load(Ordering::Relaxed) {
                     return Err(ExportError::Cancelled);
@@ -299,13 +376,15 @@ pub fn export_dust_mask(
                     None => mask,
                 };
                 if !out.is_empty() {
-                    let samples = out.iter().map(|v| (v * 255.0 + 0.5) as u8).collect();
+                    let samples = out.iter().map(|&v| if binary { u8::from(v >= 0.5) * 255 } else { (v * 255.0 + 0.5) as u8 }).collect();
                     sink(Samples::U8(samples), out.len() / w)?;
                 }
                 progress((y + rows) as f32 / ph as f32);
             }
             Ok(())
         })?;
+        file.flush()?;
+        drop(file);
         if cancel.load(Ordering::Relaxed) {
             return Err(ExportError::Cancelled);
         }

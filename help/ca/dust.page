@@ -6,8 +6,9 @@
     <desc>Tria la detecció per infraroigs o per programari.</desc>
   </info>
   <title>Pols i ratllades</title>
-  <p>A <gui>Escàner</gui> activa <gui>Captura els infraroigs</gui> abans de l’escaneig definitiu si el controlador ho permet. Sota la foto, tria <gui>Abans</gui> i <gui>Després</gui> o prem <key>Ctrl+B</key> per comparar amb el mateix zoom. <gui>Màscara</gui> ressalta les zones que es repararien. Pots alternar les vistes sense canviar el resultat desat.</p>
+  <p>Per a un negatiu en color, a <gui>Escàner</gui> activa <gui>Captura els infraroigs</gui> abans de l’escaneig definitiu si el controlador ho permet. Sota la foto, tria <gui>Abans</gui> i <gui>Després</gui> o prem <key>Ctrl+B</key> per comparar amb el mateix zoom. <gui>Màscara</gui> ressalta les zones que es repararien. Pots alternar les vistes sense canviar el resultat desat.</p>
   <p>Desmarca <gui>Aplica la correcció IR</gui> per conservar la foto sense netejar. Es mantenen els altres ajustos, la captura, el canal infraroig i els traços del pinzell. Pots desfer la tria o tornar a activar la correcció quan vulguis. Si ja s’havia exportat una còpia automàtica, torna a <link xref="export">exportar</link> per obtenir la nova versió.</p>
   <p>A <gui>Detall</gui> pots canviar la sensibilitat de la detecció. La lupa permet revisar una zona a mida real.</p>
-  <p>Per a pel·lícula de plata, Kodachrome o un fitxer sense canal infraroig, fes servir la detecció per programari. Comença amb poca sensibilitat per conservar la textura. Al menú inferior pots protegir un detall, reparar una brossa o retirar una màscara.</p>
+  <p>Per a negatius en blanc i negre o diapositives, inclòs el Kodachrome, es bloqueja la detecció per infraroigs encara que el fitxer ja contingui el canal IR. En aquests casos, i si falta el canal, pots triar la detecció per programari. Comença amb poca sensibilitat per conservar la textura. Al menú inferior pots protegir un detall, reparar una brossa o retirar una màscara.</p>
+  <p>L’alineació automàtica busca les motes comunes a les dues passades. Per a les marques grans, el programa agafa el gra de zones netes properes. Revisa el resultat al 100 %. Si prefereixes retocar la foto amb un altre editor, <link xref="export">exporta la foto amb la màscara</link>.</p>
 </page>

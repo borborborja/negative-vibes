@@ -151,13 +151,19 @@ struct Converted {
     mask: Option<Vec<u8>>,
 }
 
+/// Use the same detector, film guard and brush coordinates for rendering and
+/// for the standalone mask. The latter must not depend on the overlay colour.
+fn dust_stage(proxy: &Proxy, params: &ProcessParams) -> (Vec<f32>, Option<dust::DustReport>) {
+    let ir = proxy.ir.as_deref().filter(|_| params.uses_infrared());
+    dust::apply_placed(&proxy.pixels, ir, proxy.width, proxy.height, &params.dust, proxy.factor, proxy.origin, proxy.full)
+}
+
 /// Stage 2, then stage 4: dust removed from the transmission, then the
 /// negative converted. In Mark mode the pixels are untouched and the mask
 /// comes back, to be painted on the finished picture.
 fn convert_stage(proxy: &Proxy, params: &ProcessParams) -> (Vec<f32>, Option<Vec<u8>>) {
-    let usable = params.dust.mode != dust::DustMode::Off && params.can_detect_dust(proxy.ir.is_some());
-    let (repaired, mask) = if usable {
-        let (px, report) = dust::apply_placed(&proxy.pixels, proxy.ir.as_deref(), proxy.width, proxy.height, &params.dust_for_image(), proxy.factor, proxy.origin, proxy.full);
+    let (repaired, mask) = if params.dust_active(proxy.ir.is_some()) {
+        let (px, report) = dust_stage(proxy, params);
         match params.dust.mode {
             dust::DustMode::Correct => (Some(px), None),
             _ => (None, report.map(|r| r.mask)),
@@ -406,11 +412,10 @@ pub fn default_params_for(profile: &FilmProfile) -> ProcessParams {
         },
         tone: ToneParams::default(),
         deconv: deconv::DeconvParams::default(),
-        // Silver black and white film blocks infrared: no dust removal by default.
         detail: DetailParams::default(),
         colour: ColourParams { acr: default_vibrance(image_type), ..ColourParams::default() },
         input: None,
-        dust: params::DustParams { mode: if image_type == ImageType::BwNegative { dust::DustMode::Off } else { dust::DustMode::Correct }, ..Default::default() },
+        dust: params::DustParams { mode: if image_type.supports_infrared() { dust::DustMode::Correct } else { dust::DustMode::Off }, ..Default::default() },
     }
 }
 

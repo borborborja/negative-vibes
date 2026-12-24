@@ -120,7 +120,7 @@ msgid "Alignment"
 msgstr "Alineació"
 
 msgid "All Scanned Frames"
-msgstr "Tots els fotogrames escanejats"
+msgstr "Tots els escanejats"
 
 msgid "All files"
 msgstr "Tots els fitxers"
@@ -409,9 +409,6 @@ msgstr "Roda de balanç de color"
 
 msgid "Colour negative"
 msgstr "Negatiu en color"
-
-msgid "Colour scan running"
-msgstr "S’està escanejant en color"
 
 msgid "Compare before and after dust removal"
 msgstr "Compara l’abans i el després de la neteja"
@@ -815,6 +812,9 @@ msgstr "Fotograma"
 msgid "Film type"
 msgstr "Tipus de pel·lícula"
 
+msgid "Final scan"
+msgstr "Escaneig final"
+
 msgid "Find the frames on the preview (Ctrl+Shift+F)"
 msgstr "Detecta els fotogrames a la vista prèvia (Ctrl+Maj+F)"
 
@@ -851,11 +851,8 @@ msgstr "Segueix el sistema"
 msgid "For JPEG, PNG and TIFF"
 msgstr "Per a JPEG, PNG i TIFF"
 
-msgid "For dust and scratch removal. Adds a second pass; silver black and white film blocks infrared."
-msgstr "Afegeix una passada per treure la pols i les ratllades. La pel·lícula en blanc i negre amb plata bloqueja els infraroigs."
-
-msgid "For dust removal; silver black and white film blocks infrared"
-msgstr "Per eliminar la pols. La pel·lícula en blanc i negre amb plata bloqueja els infraroigs."
+msgid "For dust and scratch removal on colour negatives only. Adds a second pass."
+msgstr "Només per a negatius en color. Afegeix una passada per detectar pols i ratllades."
 
 msgid "For shadows, midtones and highlights separately"
 msgstr "Per separat per a les ombres, els tons mitjans i les llums"
@@ -1079,6 +1076,12 @@ msgstr "Infraroig"
 msgid "Infrared channel available"
 msgstr "Canal infraroig disponible"
 
+msgid "Infrared is only available for colour negatives. Use software dust removal."
+msgstr "L’infraroig només està disponible per a negatius en color. Fes servir l’eliminació de pols per programari."
+
+msgid "Infrared masks require colour negatives scanned with infrared. For other frames, choose Software in Detail."
+msgstr "Les màscares per infraroig requereixen negatius en color escanejats amb infraroig. Per als altres fotogrames, tria Programari a Detall."
+
 msgid "Infrared needs the infrared plane; software looks for specks in the picture itself"
 msgstr "El mètode per infraroigs necessita aquest canal. El mètode per programari cerca taques a la imatge."
 
@@ -1123,12 +1126,6 @@ msgstr "Paraules clau"
 
 msgid "Kodachrome Slide"
 msgstr "Diapositiva Kodachrome"
-
-msgid "Kodachrome blocks infrared like the picture, so use the software method"
-msgstr "El Kodachrome bloqueja l’infraroig. Fes servir el mètode per programari."
-
-msgid "Kodachrome blocks infrared. Dust detection uses software."
-msgstr "El Kodachrome bloqueja els infrarojos. La pols es detecta per programari."
 
 msgid "Kodachrome slide"
 msgstr "Diapositiva Kodachrome"
@@ -1186,6 +1183,9 @@ msgstr "Contrast local"
 
 msgid "Local file saved. Immich: {reason}"
 msgstr "Fitxer local desat. Immich · {reason}"
+
+msgid "Local only. Save a full-size 16-bit TIFF without dust removal and a PNG mask. White marks dust."
+msgstr "Només en aquest equip. Desa un TIFF de 16 bits a mida original sense netejar i una màscara PNG. El blanc assenyala la pols."
 
 msgid "Location"
 msgstr "Ubicació"
@@ -1400,9 +1400,6 @@ msgstr "No s’ha pogut desar. {e}"
 msgid "Not signed in"
 msgstr "Sessió no iniciada"
 
-msgid "Not used for Kodachrome: its dyes block infrared, so the plane cannot show dust. Use software dust removal."
-msgstr "Els tints Kodachrome bloquegen els infraroigs i impedeixen detectar la pols. Fes servir la neteja per programari."
-
 msgid "Nothing to export: scan the frame first"
 msgstr "Escaneja el fotograma abans d’exportar"
 
@@ -1529,6 +1526,9 @@ msgstr "El 100 % correspon al mesurament. Un valor més alt accentua el gra."
 msgid "Percent…"
 msgstr "Percentatge…"
 
+msgid "Photo and dust mask"
+msgstr "Foto i màscara per retocar (16 bits)"
+
 msgid "Photo version"
 msgstr "Versió de la foto"
 
@@ -1607,11 +1607,11 @@ msgstr "Resolució de la vista prèvia"
 msgid "Preview When the Scanner Is Ready"
 msgstr "Vista prèvia en connectar l’escàner"
 
+msgid "Preview only"
+msgstr "Només vista prèvia"
+
 msgid "Preview ready. {frames} frame(s) found. Check the frame rectangles on the picture, then press Next."
 msgstr "Vista prèvia a punt. Fotogrames detectats · {frames}. Revisa els enquadraments i prem «Següent»."
-
-msgid "Preview running"
-msgstr "S’està generant la vista prèvia"
 
 msgid "Preview the film"
 msgstr "Previsualitza la pel·lícula"
@@ -1630,9 +1630,6 @@ msgstr "Mostra la foto sense eliminar la pols (Ctrl+B)"
 
 msgid "Previewed"
 msgstr "Vista prèvia a punt"
-
-msgid "Previewing the next frame first"
-msgstr "S’està generant la vista prèvia del fotograma següent"
 
 msgid "Previewing the target, then scanning it"
 msgstr "S’està generant la vista prèvia de la carta abans de l’escaneig"
@@ -1862,9 +1859,6 @@ msgstr "Escaneja tots els fotogrames"
 msgid "Scan Another Roll"
 msgstr "Escaneja un altre rodet"
 
-msgid "Scan Next Frame"
-msgstr "Escaneja el següent"
-
 msgid "Scan Now"
 msgstr "Escaneja ara"
 
@@ -1901,9 +1895,6 @@ msgstr "Ha acabat l’escaneig, però no hi ha cap rodet on desar-lo"
 msgid "Scan of the Target"
 msgstr "Escaneig de la carta"
 
-msgid "Scan starting"
-msgstr "S’està iniciant l’escaneig"
-
 msgid "Scan the current frame (Ctrl+Return)"
 msgstr "Escaneja el fotograma actual (Ctrl+Retorn)"
 
@@ -1922,6 +1913,9 @@ msgstr "Escaneig recent · {}"
 msgid "Scanned {n} frames"
 msgstr "S’han escanejat {n} fotogrames"
 
+msgid "Scanner"
+msgstr "Escàner"
+
 msgid "Scanner Blur"
 msgstr "Desenfocament de l’escàner"
 
@@ -1937,9 +1931,6 @@ msgstr "Escàner detectat · {scanner}"
 msgid "Scanner name (automatic if empty)"
 msgstr "Nom de l’escàner (automàtic si es deixa buit)"
 
-msgid "Scanner settings"
-msgstr "Escàner"
-
 msgid "Scanning"
 msgstr "Escaneig"
 
@@ -1949,6 +1940,12 @@ msgstr "S’està escanejant el fotograma {idx} ({n} de {})"
 msgid "Scanning this frame"
 msgstr "S’està escanejant aquest fotograma"
 
+msgid "Scanning without infrared. Only colour negatives support infrared."
+msgstr "S’està escanejant sense infraroigs. La captura infraroja només està disponible per a negatius en color."
+
+msgid "Scanning…"
+msgstr "Escanejant…"
+
 msgid "Scans averaged to lower the noise (4 samples halve it); each is a full scan"
 msgstr "Es fa la mitjana dels escaneigs per reduir el soroll. Quatre mostres el redueixen a la meitat. Cadascuna requereix un escaneig complet."
 
@@ -1956,7 +1953,7 @@ msgid "Select All"
 msgstr "Selecciona-ho tot"
 
 msgid "Selected Frames"
-msgstr "Fotogrames seleccionats"
+msgstr "Selecció"
 
 msgid "Selected frames ({count})"
 msgstr "Selecció ({count})"
@@ -2444,11 +2441,11 @@ msgstr "Allunya"
 msgid "Zoom to 1:1 or more for the full-quality view"
 msgstr "Amplia al 100 % o més per veure la imatge a màxima qualitat"
 
+msgid "\nAfter each scan, advance the film and choose the final scan in the banner. A preview runs first."
+msgstr "\nDesprés de cada escaneig, avança la pel·lícula i tria l’escaneig final a l’avís. Primer es genera una vista prèvia."
+
 msgid "\nThe scanner has not answered for 30 seconds. Press Stop, switch the scanner off and on again, and try again."
 msgstr "\nL’escàner fa 30 segons que no respon. Prem «Atura», apaga’l, engega’l i torna-ho a provar."
-
-msgid "\nThis scanner takes one frame at a time: after each scan, move the film to the next frame and press Scan Next Frame in the banner."
-msgstr "\nAquest escàner admet un fotograma cada vegada. Després de cada escaneig, avança la pel·lícula i prem «Escaneja el següent» a l’avís."
 
 msgid "frame {n}"
 msgstr "fotograma {n}"

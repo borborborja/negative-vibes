@@ -24,6 +24,25 @@ fn combo(title: &str, items: &[&str], selected: usize) -> adw::ComboRow {
 }
 
 impl Window {
+    fn dust_pair_methods(&self, selected: Option<&[u32]>) -> Result<String, &'static str> {
+        let roll = self.imp().roll.borrow();
+        let Some(roll) = roll.as_ref() else { return Err(tr("No frame has been scanned yet")) };
+        let mut methods = Vec::new();
+        for frame in roll.frames.iter().filter(|f| selected.is_none_or(|indices| indices.contains(&f.index))) {
+            let Some(raw) = &frame.raw else { continue };
+            let p = self.effective_params(frame.index);
+            let method = match p.dust.method {
+                nv_process::DustMethod::Software => tr("Software"),
+                nv_process::DustMethod::Infrared if p.uses_infrared() && raw.has_ir => tr("Infrared"),
+                _ => return Err(tr("Infrared masks require colour negatives scanned with infrared. For other frames, choose Software in Detail.")),
+            };
+            if !methods.contains(&method) {
+                methods.push(method);
+            }
+        }
+        Ok(methods.join(" / "))
+    }
+
     pub(super) fn open_export_dialog(&self) {
         let current = self.export_settings();
         let selected = self.selected();
@@ -31,6 +50,10 @@ impl Window {
 
         let preset_names: Vec<&str> = std::iter::once(tr("Custom")).chain(ExportSettings::presets().iter().map(|(n, _)| tr(n))).collect();
         let preset = combo(tr("Preset"), &preset_names, 0);
+        let pair = adw::SwitchRow::builder()
+            .title(tr("Photo and dust mask"))
+            .subtitle(tr("Local only. Save a full-size 16-bit TIFF without dust removal and a PNG mask. White marks dust."))
+            .build();
         let format = combo(tr("Format"), &["TIFF", "JPEG", "PNG", tr("DNG (the raw scan)")], FORMATS.iter().position(|f| *f == current.format).unwrap_or(0));
         let depth = combo(tr("Bit Depth"), &[tr("8 bit"), tr("16 bit")], usize::from(current.bit_depth == 16));
         let compression = combo(tr("Compression"), &[tr("None"), "LZW", "Deflate"], COMPRESSIONS.iter().position(|c| *c == current.compression).unwrap_or(0));
@@ -113,8 +136,7 @@ impl Window {
                 mask: mask.is_active(),
             })
         };
-        // Older imported rolls sometimes recorded four channels without the
-        // has_ir flag. The worker also checks the actual scan before writing.
+        // An imported TIFF might have an alpha channel instead of infrared.
         let scans: Vec<_> = self
             .imp()
             .roll
@@ -124,7 +146,7 @@ impl Window {
             .filter_map(|f| {
                 let raw = f.raw.as_ref()?;
                 let p = self.effective_params(f.index);
-                Some((f.index, p.can_detect_dust(raw.has_ir || raw.scan.channels == 4), p.dust.mode == nv_process::DustMode::Correct))
+                Some((f.index, p.can_detect_dust(raw.has_ir), p.dust.mode == nv_process::DustMode::Correct))
             })
             .collect();
 
@@ -186,6 +208,7 @@ impl Window {
         // What applies to what, and the example name.
         let refresh = {
             let (files, frames, selection, version, mask) = (files.clone(), frames.clone(), selection.clone(), version.clone(), mask.clone());
+            let pair = pair.downgrade();
             let (win, read, depth, compression, quality, preview, folder_row, folder, size, size_value, space, grey, embed, google_album, google_album_name) = (
                 self.downgrade(),
                 read.clone(),
@@ -270,7 +293,11 @@ impl Window {
                 match win.export_stem(example_frame, &s.template) {
                     Ok(stem) => {
                         preview.remove_css_class("error");
-                        preview.set_subtitle(&files.for_frame(s.format, usable).names(&stem, s.format).join("\n"));
+                        if pair.upgrade().is_some_and(|p| p.is_active()) {
+                            preview.set_subtitle(&format!("{stem}-dust/\n{stem}.tif + {stem}-dust-mask.png"));
+                        } else {
+                            preview.set_subtitle(&files.for_frame(s.format, usable).names(&stem, s.format).join("\n"));
+                        }
                     }
                     Err(e) => {
                         preview.add_css_class("error");
@@ -298,7 +325,7 @@ impl Window {
             let refresh = refresh.clone();
             google.connect_active_notify(move |_| refresh());
         }
-        for row in [&original, &mask] {
+        for row in [&original, &mask, &pair] {
             let refresh = refresh.clone();
             row.connect_active_notify(move |_| refresh());
         }
@@ -441,6 +468,7 @@ impl Window {
         g_dust.add(&version);
         g_dust.add(&original);
         g_dust.add(&mask);
+        g_preset.add(&pair);
         g_preset.add(&preset);
         for r in [&format, &depth, &compression] {
             g_format.add(r);
@@ -468,6 +496,20 @@ impl Window {
         g_google.add(&google_album_name);
         g_google.add(&google_auto);
         g_which.add(&frames);
+        for w in [
+            preset.upcast_ref::<gtk::Widget>(),
+            g_dust.upcast_ref(),
+            g_format.upcast_ref(),
+            g_colour.upcast_ref(),
+            embed_meta.upcast_ref(),
+            omit_location.upcast_ref(),
+            after_scan.upcast_ref(),
+            edit_meta.upcast_ref(),
+            g_google.upcast_ref(),
+            g_immich.upcast_ref(),
+        ] {
+            pair.bind_property("active", w, "visible").invert_boolean().sync_create().build();
+        }
         for grp in [&g_which, &g_preset, &g_dust, &g_format, &g_colour, &g_files, &g_immich, &g_google] {
             page.add(grp);
         }
@@ -483,21 +525,35 @@ impl Window {
         dialog.set_content(Some(&toolbar));
 
         {
-            let export = export.downgrade();
-            let check = move |frames: &adw::ComboRow| {
-                let Some(export) = export.upgrade() else { return };
-                let (ok, why) = if frames.selected() == 1 {
+            let (export, pair_row, weak, chosen) = (export.downgrade(), pair.downgrade(), self.downgrade(), selection.clone());
+            let check = Rc::new(move |frames: &adw::ComboRow| {
+                let (Some(win), Some(pair), Some(export)) = (weak.upgrade(), pair_row.upgrade(), export.upgrade()) else { return };
+                let all = frames.selected() == 1;
+                let (ok, why) = if all {
                     (scanned_count > 0, tr("No frame has been scanned yet"))
                 } else if selected.is_none() {
                     (false, tr("No frame is selected"))
                 } else {
                     (selected_scanned, tr("Scan every selected frame or choose all scanned frames"))
                 };
-                export.set_sensitive(ok);
-                frames.set_subtitle(if ok { "" } else { why });
-            };
+                if ok && pair.is_active() {
+                    let methods = win.dust_pair_methods((!all).then_some(&chosen));
+                    export.set_sensitive(methods.is_ok());
+                    frames.set_subtitle(&methods.unwrap_or_else(str::to_owned));
+                } else {
+                    export.set_sensitive(ok);
+                    frames.set_subtitle(if ok { "" } else { why });
+                }
+            });
             check(&frames);
-            frames.connect_selected_notify(check);
+            let again = check.clone();
+            let row = frames.downgrade();
+            pair.connect_active_notify(move |_| {
+                if let Some(row) = row.upgrade() {
+                    again(&row);
+                }
+            });
+            frames.connect_selected_notify(move |row| check(row));
         }
         {
             let dialog = dialog.downgrade();
@@ -512,6 +568,20 @@ impl Window {
             export.connect_clicked(move |_| {
                 let (Some(win), Some(dialog)) = (weak.upgrade(), dialog.upgrade()) else { return };
                 let mut settings = read().normalised();
+                if let Err(e) = win.export_stem(1, &settings.template) {
+                    win.show_toast(&tr_format!("The file name is not valid: {e}", e = e));
+                    return;
+                }
+                let targets: Vec<u32> = if frames.selected() == 1 {
+                    win.imp().roll.borrow().as_ref().map(|r| r.frames.iter().filter(|f| f.raw.is_some()).map(|f| f.index).collect()).unwrap_or_default()
+                } else {
+                    selection.clone()
+                };
+                if pair.is_active() {
+                    dialog.close();
+                    win.queue_dust_pairs(&targets, settings);
+                    return;
+                }
                 settings.metadata = win.export_settings().metadata;
                 let destination = if immich.is_active() {
                     let Some(dest) = win.immich_destination(settings.embed_metadata, replace.is_active()) else {
@@ -522,10 +592,6 @@ impl Window {
                 } else {
                     None
                 };
-                if let Err(e) = win.export_stem(1, &settings.template) {
-                    win.show_toast(&tr_format!("The file name is not valid: {e}", e = e));
-                    return;
-                }
                 if let Some(roll) = win.imp().roll.borrow_mut().as_mut() {
                     roll.settings.export = settings;
                 } else {
@@ -534,11 +600,6 @@ impl Window {
                     win.imp().prefs.borrow_mut().export = settings;
                 }
                 win.schedule_autosave();
-                let targets: Vec<u32> = if frames.selected() == 1 {
-                    win.imp().roll.borrow().as_ref().map(|r| r.frames.iter().filter(|f| f.raw.is_some()).map(|f| f.index).collect()).unwrap_or_default()
-                } else {
-                    selection.clone()
-                };
                 dialog.close();
                 if targets.is_empty() {
                     win.show_toast(tr("Choose a scanned frame to export"));

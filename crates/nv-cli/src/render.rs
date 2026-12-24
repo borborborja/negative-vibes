@@ -20,9 +20,9 @@ pub struct RenderArgs {
     #[arg(long, short)]
     pub output: Option<PathBuf>,
 
-    /// Image type: colour-negative | bw-negative | positive
-    #[arg(long, default_value = "colour-negative")]
-    pub image_type: String,
+    /// Image type: colour-negative | bw-negative | positive | kodachrome
+    #[arg(long, default_value = "colour-negative", value_parser = crate::parse_image_type)]
+    pub image_type: ImageType,
 
     /// Built-in film profile id (e.g. kodak-portra-400, generic-colour-negative).
     #[arg(long, default_value = "generic-colour-negative")]
@@ -108,7 +108,7 @@ pub struct RenderArgs {
 }
 
 pub fn run(args: RenderArgs) -> anyhow::Result<()> {
-    let buf = RawReader::read(&args.input).map_err(|e| anyhow::anyhow!("Failed to read {}: {e}", args.input.display()))?;
+    let (buf, has_ir) = RawReader::read_for_import(&args.input).map_err(|e| anyhow::anyhow!("Failed to read {}: {e}", args.input.display()))?;
 
     // The scanner's window is wider than the hole in the holder, so a scan
     // carries a band of the opaque mount on each side. Cut it before anything
@@ -205,12 +205,7 @@ pub fn run(args: RenderArgs) -> anyhow::Result<()> {
         profiles[0].clone()
     });
 
-    let image_type = match args.image_type.as_str() {
-        "bw-negative" | "bw" | "grey" | "gray" => ImageType::BwNegative,
-        "positive" | "slide" | "reversal" => ImageType::Positive,
-        "kodachrome" => ImageType::Kodachrome,
-        _ => ImageType::ColourNegative,
-    };
+    let image_type = args.image_type;
 
     let input = match &args.scanner_profile {
         None => None,
@@ -257,6 +252,7 @@ pub fn run(args: RenderArgs) -> anyhow::Result<()> {
         tone: ToneParams::default(),
         deconv: nv_process::DeconvParams { strength: args.deconvolve, px_per_mm: args.dpi.map(|d| d / 25.4) },
         dust: nv_process::DustParams {
+            ignore_fourth_channel: buf.channels == 4 && !has_ir,
             mode: match args.dust.as_str() {
                 "off" => nv_process::DustMode::Off,
                 "mark" => nv_process::DustMode::Mark,
@@ -284,6 +280,10 @@ pub fn run(args: RenderArgs) -> anyhow::Result<()> {
     // Auto levels first, as the window does, then let any tone option given on
     // the command line override what they chose.
     let mut params = params;
+    if params.dust.mode != nv_process::DustMode::Off && params.dust.method == nv_process::DustMethod::Infrared && !image_type.supports_infrared() {
+        eprintln!("Infrared is only available for colour negatives. Dust removal is off. Use --dust-method software for this film.");
+        params.dust.mode = nv_process::DustMode::Off;
+    }
     if !args.no_auto_tone {
         let proxy = nv_process::Proxy::from_raw(&buf, usize::MAX);
         params.tone = nv_process::auto_tone(&proxy, &params);

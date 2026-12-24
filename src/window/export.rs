@@ -8,7 +8,7 @@ use nv_export::{ExportSettings, NameContext, render_template};
 use nv_store::{ExportRecord, FrameState, Roll, RollStore};
 
 use super::Window;
-use crate::export_queue::{BatchFiles, ExportEvent, ExportJob, ExportQueue, UploadSpec};
+use crate::export_queue::{BatchFiles, ExportEvent, ExportJob, ExportKind, ExportQueue, UploadSpec};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum JobState {
@@ -53,6 +53,7 @@ pub struct JobInfo {
     pub label: String,
     pub state: JobState,
     pub extras: Vec<std::path::PathBuf>,
+    pub kind: ExportKind,
     pub fraction: f32,
     pub upload: UploadState,
     pub immich: Option<crate::immich::Transfer>,
@@ -281,10 +282,20 @@ impl Window {
             });
             return;
         }
+        self.enqueue_frames(frames, self.export_settings().normalised(), immich, omit_location, ExportKind::Pictures(files));
+    }
+
+    /// Keep the folder and name for this job only. No account lookup,
+    /// automatic exports, metadata or upload destination is involved.
+    pub(super) fn queue_dust_pairs(&self, frames: &[u32], choice: ExportSettings) {
+        let settings = ExportSettings { folder: choice.folder, template: choice.template, after_scan: false, embed_metadata: false, ..Default::default() };
+        self.enqueue_frames(frames, settings, None, true, ExportKind::DustPair);
+    }
+
+    fn enqueue_frames(&self, frames: &[u32], settings: ExportSettings, immich: Option<crate::immich::Destination>, omit_location: bool, kind: ExportKind) {
         let Some(queue) = self.imp().export_queue.get() else { return };
         let Some(roll_root) = self.imp().roll_root.borrow().clone() else { return };
         let Some(roll_id) = self.imp().roll.borrow().as_ref().map(|r| r.id.clone()) else { return };
-        let settings = self.export_settings().normalised();
         let mut no_upload = false;
         let dir = self.export_folder(&settings);
 
@@ -304,7 +315,10 @@ impl Window {
             };
             let id = self.imp().next_export_id.get() + 1;
             self.imp().next_export_id.set(id);
-            let label = tr_format!("Frame {idx}", idx = idx);
+            let mut label = tr_format!("Frame {idx}", idx = idx);
+            if matches!(kind, ExportKind::DustPair) {
+                label.push_str(&format!(" · {}", tr("Photo and dust mask")));
+            }
             let upload = self.upload_spec(idx, &settings);
             no_upload |= settings.google_photos && upload.is_none();
             // Resolve once, before enqueueing. Local tags, the history and
@@ -330,6 +344,7 @@ impl Window {
                 label: label.clone(),
                 state: JobState::Queued,
                 extras: vec![],
+                kind,
                 fraction: 0.0,
                 upload: if upload.is_some() { UploadState::Waiting } else { UploadState::No },
                 spec: upload.clone(),
@@ -349,7 +364,7 @@ impl Window {
                 xmp,
                 dng,
                 settings: file_settings,
-                files,
+                kind,
                 dir: dir.clone(),
                 stem,
                 upload,
@@ -477,7 +492,13 @@ impl Window {
                     j.extras.clone_from(&extras);
                     j.fraction = 1.0;
                 });
-                if let Some(job) = job {
+                if let Some(mask) = extras.first().filter(|_| job.as_ref().is_some_and(|j| matches!(j.kind, ExportKind::DustPair))) {
+                    // This working copy is separate from the roll's normal
+                    // exports and does not change the frame's completion state.
+                    let photo = report.path.file_name().unwrap_or_default().to_string_lossy();
+                    let mask = mask.file_name().unwrap_or_default().to_string_lossy();
+                    self.show_exported(&report.path, &format!("{photo} + {mask}"));
+                } else if let Some(job) = job {
                     self.finish_export(&job, &report);
                     if job.immich.is_some() {
                         self.next_immich();
@@ -517,7 +538,7 @@ impl Window {
                 if let Err(e) = store.record_export(&record) {
                     self.show_toast(&tr_format!("Could not record the export: {e}", e = e));
                 }
-                self.rebuild_frame_list();
+                self.refresh_frame_row(job.frame);
                 self.schedule_autosave();
             }
         } else if let Ok(mut store) = RollStore::open(&job.roll_root)
@@ -543,10 +564,15 @@ impl Window {
         }
 
         let name = report.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        self.show_exported(&report.path, &name);
+    }
+
+    fn show_exported(&self, path: &std::path::Path, name: &str) {
         let toast = adw::Toast::new(&tr_format!("Exported {name}", name = name));
+        toast.set_use_markup(false);
         toast.set_button_label(Some(tr("Show in Files")));
         toast.set_action_name(Some("win.show-in-files"));
-        toast.set_action_target_value(Some(&report.path.to_string_lossy().to_string().to_variant()));
+        toast.set_action_target_value(Some(&path.to_string_lossy().to_string().to_variant()));
         self.notify_progress(toast);
     }
 
