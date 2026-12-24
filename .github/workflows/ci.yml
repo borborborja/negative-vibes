@@ -44,10 +44,11 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
 
       - name: Tests
-        run: cargo test --all
+        timeout-minutes: 25
+        run: cargo test --locked --workspace
 
   meson:
     name: Meson build
@@ -60,7 +61,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            ninja-build python3-pip \
+            ninja-build python3-pip xvfb xauth dbus-x11 \
             libgtk-4-dev \
             libadwaita-1-dev \
             libsane-dev \
@@ -91,3 +92,20 @@ jobs:
 
       - name: Test
         run: meson test -C _build --print-errorlogs
+
+      - name: Check both translations
+        run: |
+          msgfmt --check -o /dev/null po/ca.po
+          msgfmt --check -o /dev/null po/es.po
+
+      - name: Test GTK selection, scanning, metadata and Immich on a virtual display
+        env:
+          GDK_BACKEND: x11
+          GSK_RENDERER: cairo
+          GTK_A11Y: none
+          LANGUAGE: ca
+        run: |
+          export CARGO_TARGET_DIR="$PWD/_build/cargo-target"
+          export CARGO_HOME="$PWD/_build/cargo-home"
+          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+            cargo test --locked -p negative-vibes edit_selection_during_scan -- --ignored

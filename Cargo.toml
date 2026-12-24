@@ -13,13 +13,14 @@ members = [
     "crates/nv-export",
     "crates/nv-calibrate",
     "crates/nv-gphotos",
+    "crates/nv-immich",
     "crates/nv-cli",
     "crates/nv-sane-portal",
     "crates/nv-portal-proto",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 authors = ["Christian Schaller <christian.schaller@gmail.com>"]

@@ -1049,7 +1049,7 @@ Ctrl+E, Ctrl+, , Ctrl+Q, F1), and keys the HIG reserves are not reused for Silve
   pointer-only: the tone curve points, the levels handles (their numbers are in spin rows), brush
   strokes and the frame rectangle. The colour wheel works from the arrow keys.
 - Dark and light styles, high contrast and large text have not been checked.
-- All strings are meant to be translatable; `po/` has the gettext setup and no translation yet.
+- The Spanish and Catalan PO catalogues are embedded at build time. F1 follows the UI language.
 
 ### 8.9 Headless hooks
 
@@ -1352,8 +1352,8 @@ capability model detected for a device, for bug reports from users with other sc
 
 - **GitHub Actions** (`.github/workflows/`): `ci.yml` runs `cargo fmt --check`, `cargo clippy
   --all-targets --all-features -- -D warnings` and `cargo test --all` in a Fedora container, then
-  a Meson configure, build and test. `flatpak.yml` builds the Flatpak and publishes it as the
-  `latest` release bundle, which is the only thing we distribute; builds from other branches and
+  a Meson configure, build and test. `flatpak.yml` builds the Flatpak and publishes a versioned
+  release with SHA-256 checksums. Builds from other branches and
   pull requests are workflow artifacts. The bundle was also pushed to GitHub Packages as an OCI
   image until 2026-11-05: nothing installs a Flatpak that way, so the package only confused
   people looking for the download, and it is gone.

@@ -1,6 +1,7 @@
 //! Google Photos in the window: signing in and out, the sign-in the keyring
 //! holds, what an upload says about a picture, and the albums made for rolls.
 
+use crate::i18n::tr;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -64,7 +65,7 @@ impl Window {
     pub(super) fn google_sign_in(&self, done: Rc<dyn Fn(Result<(), String>)>) {
         let cfg = crate::google::oauth_config(&self.imp().prefs.borrow());
         if !cfg.is_set() {
-            done(Err("This copy of Negative Vibes has no Google client. Add one under Google Photos in Preferences.".into()));
+            done(Err(tr("This copy of Negative Vibes has no Google client. Add one under Google Photos in Preferences.").into()));
             return;
         }
         if self.imp().google_signin_cancel.borrow().is_some() {
@@ -105,7 +106,7 @@ impl Window {
                                 glib::MainContext::default().spawn_local(async move {
                                     if let (Ok(Err(e)), Some(win)) = (rx.recv().await, weak.upgrade()) {
                                         eprintln!("nv: could not keep the Google sign-in: {e}");
-                                        win.show_toast("Signed in, but the sign-in could not be saved: you will be asked again next time");
+                                        win.show_toast(tr("Signed in, but the sign-in could not be saved: you will be asked again next time"));
                                     }
                                 });
                                 done(Ok(()));
@@ -193,7 +194,7 @@ impl Window {
         if !info.roll.trim().is_empty() {
             context.push(info.roll.trim().to_owned());
         }
-        context.extend(info.frame_number.map(|n| format!("frame {n}")));
+        context.extend(info.frame_number.map(|n| tr_format!("frame {n}", n = n)));
         let mut lines: Vec<String> = first.map(str::to_owned).into_iter().collect();
         if !context.is_empty() {
             lines.push(context.join(" · "));
@@ -213,8 +214,8 @@ impl Window {
     }
 
     /// Keep the id of the album made for the roll, so the next export goes into it.
-    pub(super) fn remember_album(&self, title: &str, id: &str) {
-        let Some(path) = self.albums_file() else { return };
+    pub(super) fn remember_album(&self, root: &std::path::Path, title: &str, id: &str) {
+        let path = root.join("google-photos.json");
         let mut albums: Albums = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         albums.albums.insert(title.to_owned(), id.to_owned());
         if let Ok(text) = serde_json::to_string_pretty(&albums)

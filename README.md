@@ -1,5 +1,25 @@
 # Negative Vibes
 
+**[Descargar el Flatpak](https://github.com/borborborja/negative-vibes/releases/latest/download/negative-vibes.flatpak) · [Versiones y sumas de comprobación](https://github.com/borborborja/negative-vibes/releases) · [SilverFast, VueScan y 15 propuestas](docs/PLAN-MEJORAS.md)**
+
+Esta bifurcación de [Negative Vibes de Christian Schaller](https://github.com/cschalle/negative-vibes) incluye interfaz y ayuda en castellano, català e inglés. El paquete estándar mantiene el identificador original. Actualiza la instalación existente y usa los mismos ajustes. Cierra la aplicación antes de actualizar y guarda una copia de los carretes importantes.
+
+## Trabajar con un carrete
+
+1. **Ctrl+N** pide el nombre y guarda el carrete abierto antes de crear otro vacío. El lápiz cambia el nombre sin mover los archivos. Con **Ctrl+O** elige la carpeta `.nvroll` que quieras recuperar, normalmente en `Imágenes/Negative Vibes`.
+2. Elige la película y pulsa **Vista previa**. Marca el encuadre y pulsa **Escanear**. Puedes editar fotos anteriores mientras se captura la siguiente. En el OpticFilm, espera al aviso para avanzar la tira a mano.
+3. En la columna izquierda, usa **Ctrl+clic** para fotos sueltas o **Mayús+clic** para un intervalo. Con el botón derecho puedes girar, duplicar, copiar o pegar ajustes, editar los metadatos y exportar. Los giros de **Ctrl+←** y **Ctrl+→** afectan a la selección. Los pinceles solo afectan a la imagen visible.
+4. Abre **Metadatos** con **Ctrl+I** y revisa **Aplicar a**. Admite un año, año y mes, fecha completa, descripción, escáner, lugar y coordenadas. Las fechas parciales se guardan en XMP. Para compartir el lugar, activa **Incluir ubicación al exportar**. Puedes ocultar todas las ubicaciones de una exportación sin cambiar el carrete.
+5. Con **Ctrl+E** elige qué fotos exportar. El envío a Immich se activa para cada exportación. Consulta la cola para reintentar un envío. La copia local se conserva.
+
+**En català** obre **Preferències** i tria **Català** a l’apartat d’idioma. Reinicia l’aplicació. Amb **Ctrl+N** pots anomenar un rodet nou. Amb **Ctrl+I** pots editar les metadades i decidir si vols incloure la ubicació. Prem **F1** per consultar el manual.
+
+![Edició conjunta de dues captures de prova amb el rodet i l’histograma visibles](screenshots/seleccio-ca.png)
+
+*Vista de prueba con dos capturas de la misma foto incluidas en el repositorio y un selector de escáner simulado.*
+
+## English
+
 A GNOME application for scanning colour and black-and-white negatives and slides on
 any film-capable scanner that [SANE](http://www.sane-project.org/) supports.
 
@@ -9,19 +29,13 @@ you can change your mind about the look at any time and export again.
 
 ## Scanner support
 
-Negative Vibes was developed for use with the
-[OpticFilm 8200i SANE backend](https://github.com/cschalle/OpticFilm8200i-sane) (the Plustek
-OpticFilm 8200i, with its infrared channel), and that is the scanner it has been tested on. The
-Flatpak build includes that backend.
+The standard Flatpak includes both the [dedicated GL128 backend](https://github.com/cschalle/OpticFilm8200i-sane) and Genesys. **Choose Scanner** lists the reported resolutions and infrared capability. On a manual holder, advance the film only when prompted.
 
-Over time the aim is to support any major film scanner that SANE supports. For that to work well,
-infrared (dust) capture needs to be standardised in SANE first: today each backend exposes its
-infrared channel in its own way, so the app has to carry per-device knowledge (`data/devices.toml`).
-A common convention in SANE would let new scanners work without it. Until then, other scanners
-will scan, but infrared dust removal may be unavailable, and the software dust removal is the
-fallback.
+- Original Plustek OpticFilm 8200i (USB `07b3:130d`). Genesys can expose two transparency sources. When available, the app requests a separate grey infrared pass and reapplies resolution, depth and crop. A physical GL845 with SANE 1.4.0 reported 16 bits, 900/1800/3600/7200 dpi, a 36.33 × 25 mm window and separate infrared. We verified the source change with a simulator. Optical registration still needs checking with film.
+- Newer revision (USB `07b3:1825`). The existing `plustek8200i` driver delivers colour and infrared as successive frames. Where both backends claim the same USB address the dedicated backend takes precedence.
+- Other SANE devices use their advertised options and `data/devices.toml`. Software dust removal is available without an infrared channel.
 
-## Screenshots
+## Earlier screenshots
 
 ![The main window on first start: film type in the header bar and as toggles, with the Scan a Roll guide docked on the right](screenshots/main_screen_on_opening.png)
 
@@ -76,6 +90,7 @@ naming, folder, colour space and embedded profile and metadata.*
   mask, noise reduction, local contrast, a 1:1 loupe.
 - **Output:** TIFF, JPEG, PNG, DNG, HDR RAW and HDRi RAW; ICC profiles; XMP/IPTC metadata and
   an EXIF capture date; naming templates; an export queue.
+- **Immich** supports sending a copy to a library or album with optional metadata, including a separate location override for each batch.
 - **Google Photos:** optional upload of each exported picture, into an album per roll (see below).
 
 Help pages are in `help/` (open them with F1 in the app, or `yelp help/C`).
@@ -89,7 +104,7 @@ The easiest way is the Flatpak, built automatically from the latest code on `mai
 flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
 # Download and install the latest build
-curl -LO https://github.com/cschalle/negative-vibes/releases/latest/download/negative-vibes.flatpak
+curl -LO https://github.com/borborborja/negative-vibes/releases/latest/download/negative-vibes.flatpak
 flatpak install --user negative-vibes.flatpak
 
 flatpak run io.github.cschalle.NegativeVibes
@@ -97,10 +112,10 @@ flatpak run io.github.cschalle.NegativeVibes
 
 To update, download the bundle again and run the same `flatpak install` command. The Flatpak
 is rebuilt whenever the program changes (not for edits to the documentation or screenshots), and
-every build of `main` replaces the bundle on the
-[latest release](https://github.com/cschalle/negative-vibes/releases/latest).
+each build gets its own version and SHA256SUMS file. The newest bundles are on the
+[latest release](https://github.com/borborborja/negative-vibes/releases/latest).
 Builds from other branches and pull requests are available as workflow artifacts on the
-[Actions](https://github.com/cschalle/negative-vibes/actions/workflows/flatpak.yml) page.
+[Actions](https://github.com/borborborja/negative-vibes/actions/workflows/flatpak.yml) page.
 
 The release also has `negative-vibes-portal.flatpak`, which scans through the proposed
 [scanner portal](https://github.com/cschalle/flatpak-scanner-portal) and is given no access to USB
@@ -142,6 +157,14 @@ flatpak-builder --user --install --force-clean build-flatpak build-aux/io.github
 
 `build-aux/` also has a development manifest (`*.Devel.json`); `build-aux/flathub/` has the one
 for a Flathub release (see the notes there).
+
+## Immich
+
+Enter the server address including its reverse proxy prefix, if any. The optional trailing `/api` is accepted. Use HTTPS. Plain HTTP needs explicit consent for that server. Redirects are disabled. Log in with your Immich email and password, an API key, or a session token. A password is exchanged for a token and never saved. When requested, the system keyring stores the API key or session token for this server. Select **Saved sign-in** to reuse it.
+
+The client checks the server version and current user. Grant the key access to the current user, uploads and album listing. Creating, editing and adding to albums or updating asset details requires the matching permissions. See the [Immich API reference](https://api.immich.app/). You can create an album, choose a destination or edit an existing album name and description. The local export is always kept. Existing assets keep their metadata unless you opt in to updates. A retry in the same session reuses the received asset ID after an album or metadata failure.
+
+Only a complete date is sent as a timeline date. A missing time is represented as local noon. Partial dates are carried in XMP and the description. An Immich server may use the scan date on its timeline. Location privacy covers structured fields. Check filenames, album titles and free text separately. See [data handling](docs/privacy.md).
 
 ## Google Photos
 

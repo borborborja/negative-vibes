@@ -70,11 +70,12 @@ jobs:
             echo "::warning::NV_GOOGLE_CLIENT_SECRET is not set; this build cannot sign in to Google Photos"
           fi
 
-      # The version in the repository is the release (0.1.0); a CI build adds which build it is,
-      # as semver build metadata (0.1.0+57.4c9ed76), so an installed copy can be told from the
+      # The version in the repository is the release (0.2.0); a CI build adds which build it is,
+      # as semver build metadata (0.2.0+57.4c9ed76), so an installed copy can be told from the
       # one before it. It shows in About and as the Flatpak's version, and the checkout is
       # only the build's, so nothing is committed.
       - name: Stamp the build number into the version
+        shell: bash
         run: |
           base=$(sed -n 's/^version = "\([0-9][0-9.]*\)"$/\1/p' Cargo.toml | head -1)
           version="${base}+${GITHUB_RUN_NUMBER}.${GITHUB_SHA::7}"
@@ -110,29 +111,31 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: negative-vibes*-flatpak
           merge-multiple: true
 
-      # A rolling "latest" release holds the installable bundle. It is not marked a
-      # prerelease, so GitHub calls it the repository's Latest release: it takes the green
-      # badge, /releases/latest resolves to it and the sidebar on the front page shows it.
-      # The cost of that is the tag moving on every push, which the notes say outright.
-      - name: Update the latest release
+      # Each package remains downloadable from its own tag. The stable
+      # /releases/latest/download/ link always points at the newest one.
+      - name: Publish versioned bundles with checksums
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          test -f negative-vibes.flatpak
-          gh release delete latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create latest negative-vibes*.flatpak --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Latest build" \
-            --notes "Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). This release rolls: every build of \`main\` replaces it, so the download is always the newest code and is not a fixed version.
-
-          \`\`\`sh
-          flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user negative-vibes.flatpak
-          \`\`\`
-
-          \`negative-vibes-portal.flatpak\` scans through the proposed scanner portal instead, and only works on a system that has it: see https://github.com/cschalle/flatpak-scanner-portal."
+          set -euo pipefail
+          test -s negative-vibes.flatpak
+          base=$(sed -n 's/^version = "\([0-9][0-9.]*\)"$/\1/p' Cargo.toml | head -1)
+          test -n "$base"
+          version="${base}+${GITHUB_RUN_NUMBER}.${GITHUB_SHA::7}"
+          tag="v${version}"
+          sha256sum negative-vibes*.flatpak > SHA256SUMS
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" negative-vibes*.flatpak SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" negative-vibes*.flatpak SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --latest --title "Negative Vibes $version" --notes-file .github/release-notes.md
+          fi

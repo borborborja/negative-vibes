@@ -1456,7 +1456,7 @@ dependencies = [
 
 [[package]]
 name = "negative-vibes"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-channel",
  "futures-lite",
@@ -1471,6 +1471,7 @@ dependencies = [
  "nv-film",
  "nv-gphotos",
  "nv-image",
+ "nv-immich",
  "nv-process",
  "nv-store",
  "oo7",
@@ -1585,7 +1586,7 @@ dependencies = [
 
 [[package]]
 name = "nv-acquire"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-channel",
  "nv-device",
@@ -1597,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "nv-calibrate"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "nv-image",
@@ -1609,7 +1610,7 @@ dependencies = [
 
 [[package]]
 name = "nv-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -1627,7 +1628,7 @@ dependencies = [
 
 [[package]]
 name = "nv-device"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nv-sane",
  "serde",
@@ -1637,7 +1638,7 @@ dependencies = [
 
 [[package]]
 name = "nv-export"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "jpeg-decoder",
@@ -1656,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "nv-film"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1665,7 +1666,7 @@ dependencies = [
 
 [[package]]
 name = "nv-gphotos"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -1678,14 +1679,25 @@ dependencies = [
 
 [[package]]
 name = "nv-image"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
+name = "nv-immich"
+version = "0.2.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "nv-portal-proto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-channel",
  "futures-util",
@@ -1699,7 +1711,7 @@ dependencies = [
 
 [[package]]
 name = "nv-process"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nv-film",
  "nv-image",
@@ -1712,7 +1724,7 @@ dependencies = [
 
 [[package]]
 name = "nv-sane"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nv-sane-sys",
  "thiserror",
@@ -1720,7 +1732,7 @@ dependencies = [
 
 [[package]]
 name = "nv-sane-portal"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-io",
  "futures-util",
@@ -1731,14 +1743,14 @@ dependencies = [
 
 [[package]]
 name = "nv-sane-sys"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bindgen",
 ]
 
 [[package]]
 name = "nv-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nv-export",
  "nv-image",

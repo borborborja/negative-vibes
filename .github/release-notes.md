@@ -1,0 +1,20 @@
+## Negative Vibes para Linux
+
+Descarga **negative-vibes.flatpak** para escanear con SANE. El paquete estándar usa el identificador de la aplicación original. Si ya está instalada, esta compilación la actualiza y comparte sus preferencias. Cierra la aplicación antes de actualizar y conserva una copia de los carretes importantes.
+
+```sh
+flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user negative-vibes.flatpak
+flatpak run io.github.cschalle.NegativeVibes
+```
+
+El archivo `SHA256SUMS` permite comprobar la descarga con `sha256sum --ignore-missing -c SHA256SUMS`.
+
+- **Ctrl+N** guarda el carrete actual y abre uno vacío con el nombre que elijas.
+- **Ctrl o Mayús + clic** selecciona varios fotogramas. El botón derecho abre las acciones de edición y exportación. Puedes editar los anteriores mientras capturas el siguiente.
+- **Ctrl+I** abre los metadatos del carrete y de la selección. Admite fecha parcial, descripción, escáner, lugar y coordenadas. Al exportar puedes excluir todas las ubicaciones.
+- En **Immich** puedes conectar con correo y contraseña, clave API o token de sesión, elegir o crear un álbum y editar su nombre y descripción. Activa el envío en **Exportar**.
+- En **Preferencias** puedes elegir castellano, català, inglés o el idioma del sistema. Reinicia para aplicar el cambio.
+- El OpticFilm 8200i original usa `genesys` y solicita una segunda pasada si el controlador ofrece infrarrojos. La revisión GL128 conserva el controlador específico. Se ha verificado la detección en una unidad original de 16 bits a 900, 1800, 3600 y 7200 ppp. La captura y la segunda pasada se han probado por simulación.
+
+El paquete opcional `negative-vibes-portal.flatpak` es experimental y requiere el [portal de escáner](https://github.com/cschalle/flatpak-scanner-portal).
