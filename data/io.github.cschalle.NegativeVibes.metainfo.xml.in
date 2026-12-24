@@ -47,6 +47,13 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.4.0" date="2026-12-24">
+      <description>
+        <p>Scan the next negative directly at full resolution, with optional infrared and processing. Enable automatic rotation for new scans and imports, or check the orientation of selected frames. Undo turns without changing the original scan.</p>
+        <p xml:lang="es">Escanea directamente el siguiente negativo a la resolución final, con infrarrojos y procesado según tus ajustes. Activa el giro automático para escaneos e importaciones o comprueba la orientación de las fotos seleccionadas. Puedes deshacer los giros sin alterar el original.</p>
+        <p xml:lang="ca">Escaneja directament el negatiu següent a la resolució final, amb infraroigs i processament segons la configuració. Activa el gir automàtic per als escaneigs i les importacions o comprova l’orientació de les fotos seleccionades. Pots desfer els girs sense alterar l’original.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-24">
       <description>
         <p>Compare a scan before and after dust removal, inspect the mask and choose which version to keep. Export both versions, the original TIFF and a separate mask. Configure Immich in Preferences.</p>

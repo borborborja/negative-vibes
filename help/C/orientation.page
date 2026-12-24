@@ -2,11 +2,14 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="orientation">
   <info>
     <link type="guide" xref="index" group="develop"/>
-    <revision pkgversion="0.1.0" date="2026-10-09" status="draft"/>
+    <revision pkgversion="0.4.0" date="2026-12-24" status="draft"/>
     <credit type="author"><name>Christian Schaller</name></credit>
     <desc>Turn the picture, and put a tilted horizon level.</desc>
   </info>
   <title>Rotate, flip and straighten</title>
+  <p>Open <gui>Preferences</gui>, choose <gui>Scanning</gui> and turn on <gui>Automatic Rotation</gui>. It applies to the first final scan and to imports. Previews keep the orientation of the holder. Manual turns take precedence.</p>
+  <p>To check saved pictures, select one or more frames, right-click and choose <gui>Rotate Automatically</gui>. The app compares four orientations on your computer without AI. It looks for the relative positions of eyes and mouth, the sky and the horizon. Weak or conflicting evidence leaves the picture as it is.</p>
+  <p>Check the result, especially with faces in profile or people lying down. Press <keyseq><key>Ctrl</key><key>Z</key></keyseq> before changing the selection to undo the turn. The rendered picture and mask turn together. The original scan stays intact.</p>
   <p>The buttons in the bottom bar turn the picture left or right by a quarter and flip it horizontally and vertically (<keyseq><key>Ctrl</key><key>←</key></keyseq> and <keyseq><key>Ctrl</key><key>→</key></keyseq> turn it). The scan is never changed; the turn is a setting of the frame.</p>
   <p>To straighten a tilted picture, set <gui>Straighten</gui> on the <gui>Conversion</gui> page, in degrees clockwise. The picture is enlarged a little so that it fills the frame and no empty corners show.</p>
   <note><p>The full-quality view (<gui>HQ</gui>) is switched off while a picture is straightened.</p></note>

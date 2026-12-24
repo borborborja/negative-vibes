@@ -2,11 +2,12 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="preferences">
   <info>
     <link type="guide" xref="index" group="reference"/>
-    <revision pkgversion="0.3.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.4.0" date="2026-12-24" status="final"/>
     <credit type="author"><name>Christian Schaller</name></credit>
     <desc>What the application does, and what a new roll starts with.</desc>
   </info>
   <title>Preferences</title>
+  <p>In <gui>Scanning</gui>, turn on <link xref="orientation">Automatic Rotation</link> to orient pictures on capture or import. This option is off by default.</p>
   <p>Choose the system language, English, Spanish or Catalan. Restart the application to apply a language change.</p>
   <p>Choose <gui>Preferences</gui> in the main menu (<keyseq><key>Ctrl</key><key>,</key></keyseq>). Changes are saved as you make them.</p>
   <p>In <gui>Scanning</gui>, leave <gui>Capture Infrared</gui> on and turn off <gui>Apply IR correction</gui> to start new rolls with infrared available and dust removal off. Automatic exports follow that choice. Existing rolls keep their settings.</p>

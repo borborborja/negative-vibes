@@ -166,6 +166,11 @@ fn span(hists: &[u32], n: usize, base: f32) -> (usize, usize) {
     // In past the edge of the mount, as far as the picture. A walk that runs
     // to its limit found no step and is thrown away.
     let lim = ((PENUMBRA * n as f32) as usize).max(1);
+    // A mostly opaque exposure may leave just one line, even at the
+    // very edge. There is no room to refine either boundary in that case.
+    if j - i < 2 * lim {
+        return (i, j);
+    }
     let (mut a, mut b) = (i, j);
     while a < i + lim && spread[a] < FLAT * reference {
         a += 1;
@@ -228,12 +233,26 @@ pub fn picture_window_of(p: &Proxy) -> Option<[u32; 4]> {
     Some([scale(x0, ox, false, fw), scale(y0, oy, false, fh), scale(x1, ox, true, fw), scale(y1, oy, true, fh)])
 }
 
+/// Inclusive bounds in the proxy itself, independent of its origin and
+/// of any partial block on the last row or column of the original.
+pub(super) fn proxy_window(p: &Proxy) -> Option<[usize; 4]> {
+    window(p).map(|edges| edges.map(|v| v as usize))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const W: usize = 200;
     const H: usize = 160;
+
+    #[test]
+    fn a_single_line_of_picture_at_the_edge_has_no_aperture() {
+        for line in [0, H - 1] {
+            let raw = scan(|_, y| if y == line { 0.6 } else { 0.0 });
+            assert_eq!(picture_window(&raw), None);
+        }
+    }
 
     /// A 16-bit RGB scan whose transmission at each pixel is `f(x, y)` in
     /// [0, 1].

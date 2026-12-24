@@ -182,7 +182,7 @@ pub enum FrameState {
     Exported,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Geometry {
     /// Crop rectangle in raw pixel space [x, y, w, h]. None = full frame.
     pub crop: Option<[u32; 4]>,

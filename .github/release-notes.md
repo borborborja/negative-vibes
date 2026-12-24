@@ -10,7 +10,14 @@ flatpak run io.github.cschalle.NegativeVibes
 
 El archivo `SHA256SUMS` permite comprobar la descarga con `sha256sum --ignore-missing -c SHA256SUMS`.
 
-### Novedades de la versión 0.3.0
+### Novedades de la versión 0.4.0
+
+- Al avanzar la tira, pulsa **Escaneo final** o **Ctrl+Intro** para capturar todo el siguiente fotograma directamente a la resolución indicada. **+ IR** indica que se incluye el infrarrojo. Respeta las opciones de procesado y exportación del carrete.
+- Elige **Solo vista previa** si necesitas comprobar o ajustar el encuadre antes de escanear.
+- Activa **Preferencias → Escaneo → Giro automático** para orientar fotos al escanearlas o importarlas. Funciona en tu equipo, sin IA. Busca rasgos de la cara y el cielo. Si hay dudas, conserva el giro actual.
+- El botón derecho permite **Girar automáticamente** las fotos seleccionadas. **Ctrl+Z** deshace la operación. El TIFF original queda intacto.
+
+### También disponible desde la versión 0.3.0
 
 - Usa **Antes**, **Después** y **Máscara** debajo de la foto. **Ctrl+B** alterna la vista sin cambiar lo que se exportará. Desmarca **Aplicar corrección IR** para conservar la foto sin limpiar.
 - En **Preferencias → Escaneo** puedes dejar la captura infrarroja activada y comenzar los nuevos carretes sin corrección automática.

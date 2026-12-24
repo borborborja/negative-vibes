@@ -2,10 +2,13 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="orientation" xml:lang="es">
   <info>
     <link type="guide" xref="index" group="develop"/>
-    <revision pkgversion="0.2.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.4.0" date="2026-12-24" status="final"/>
     <desc>Corrige la orientación de uno o varios negativos.</desc>
   </info>
   <title>Giros y encuadre</title>
+  <p>En <gui>Preferencias</gui>, abre <gui>Escaneo</gui> y activa <gui>Giro automático</gui>. Se aplica al primer escaneo definitivo y al importar. La vista previa se mantiene en la posición del portanegativos y se respetan los giros manuales.</p>
+  <p>Para fotos ya guardadas, selecciona una o varias, pulsa el botón derecho y elige <gui>Girar automáticamente</gui>. Se comparan cuatro orientaciones en tu equipo, sin IA. El programa busca la posición de los ojos y la boca, el cielo y el horizonte. Si las señales son débiles o se contradicen, conserva la orientación actual.</p>
+  <p>Comprueba el resultado, sobre todo con caras de perfil o personas tumbadas. Para deshacer el giro, pulsa <key>Ctrl+Z</key> antes de cambiar la selección. La foto revelada y la máscara giran juntas. El escaneo original queda intacto.</p>
   <p>Selecciona los fotogramas y usa <key>Ctrl+←</key> o <key>Ctrl+→</key> para girarlos un cuarto de vuelta. El menú contextual también permite voltearlos en horizontal o vertical.</p>
   <p>En <gui>Conversión</gui>, usa <gui>Enderezar</gui> para corregir unos grados. El revelado amplía ligeramente la imagen para cubrir las esquinas. Comprueba los bordes a tamaño completo.</p>
 </page>

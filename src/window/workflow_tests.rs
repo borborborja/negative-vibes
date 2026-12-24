@@ -204,6 +204,7 @@ fn edit_selection_during_scan_and_switch_rolls() {
     super::batch::check_advance_buttons(&win);
     check_infrared_guard(&win);
     check_ir_scan_default(&win, &dir);
+    check_automatic_rotation(&win, &dir);
     check_immich_credentials(&win);
     win.close();
     std::fs::remove_dir_all(dir).unwrap();
@@ -731,6 +732,124 @@ fn check_ir_scan_default(win: &Window, dir: &std::path::Path) {
     let dialog = show_dialog(win, "export");
     assert!(!find(&dialog, &|r: &adw::SwitchRow| r.title() == tr("Save dust mask")).unwrap().is_sensitive());
     dialog.close();
+}
+
+fn check_automatic_rotation(win: &Window, dir: &std::path::Path) {
+    use nv_process::Orientation;
+    let imp = win.imp();
+    let ready = || !imp.busy.get() && !imp.analysing.get() && win.has_image() && !imp.render_busy.get() && !win.exports_active();
+    let activate = |name| gio::prelude::ActionGroupExt::activate_action(win, name, None);
+    let prefs = show_dialog(win, "preferences").downcast::<adw::PreferencesWindow>().unwrap();
+    let page = find(&prefs, &|p: &adw::PreferencesPage| p.title() == tr("Scanning")).unwrap();
+    prefs.set_visible_page(&page);
+    let row = find(&page, &|r: &adw::SwitchRow| r.title() == tr("Automatic Rotation")).unwrap();
+    assert!(!row.is_active());
+    row.set_active(true);
+    snapshot(&prefs, "rotation-prefs");
+    prefs.close();
+    assert!(crate::prefs::Prefs::load().auto_rotate);
+
+    // A negative with a level horizon, a small cloud and textured ground.
+    let pixels: Vec<_> = (0..120 * 80)
+        .flat_map(|i| {
+            let (x, y) = (i % 120, i / 120);
+            let t = if (35..55).contains(&x) && (6..10).contains(&y) {
+                5
+            } else if y < 32 {
+                30 + y / 12
+            } else {
+                90 + (i * 37 + y * 13) % 135
+            };
+            [t as u8; 3]
+        })
+        .collect();
+    let turned = |rotation| Orientation { rotation, ..Orientation::IDENTITY }.apply(&pixels, 120, 80, 3).2;
+    let sideways = turned(1);
+    let count = imp.export_jobs.borrow().len();
+    // The preceding IR check leaves the manual-advance banner up.
+    assert!(win.advancing());
+    imp.roll.borrow_mut().as_mut().unwrap().settings.process.dust_mode = Some(nv_process::DustMode::Correct);
+    win.start_final_scan();
+    assert_eq!(imp.scan_target.get(), Some(2));
+    assert!(win.rotation_film_type(2).is_some());
+    win.handle_scan_event(ScanEvent::ScanStarted { width_px: 80, height_px: Some(120), bytes_per_line: 80 * 3, depth: 8, channels: 3 });
+    win.handle_scan_event(ScanEvent::DataChunk { offset: 0, data: sideways.clone() });
+    win.handle_scan_event(ScanEvent::ColorFrameDone);
+    win.handle_scan_event(ScanEvent::IrFrameStarted { width_px: 80, height_px: Some(120), bytes_per_line: 80, depth: 8 });
+    let mut infrared = vec![181; 80 * 120];
+    infrared[53 * 80 + 27] = 0;
+    win.handle_scan_event(ScanEvent::DataChunk { offset: 0, data: infrared.clone() });
+    win.handle_scan_event(ScanEvent::IrFrameDone);
+    win.handle_scan_event(ScanEvent::ScanDone);
+    wait_for(ready);
+    assert_eq!(win.orientation_of(2).rotation, 3);
+    assert_eq!(win.canvas_image_size(), Some((120.0, 80.0)));
+    assert_eq!(win.effective_params(2).dust.mode, nv_process::DustMode::Correct);
+    assert!(find(win, &|b: &gtk::ToggleButton| b.label().as_deref() == Some(tr("After")) && b.is_active() && b.is_mapped()).is_some());
+    assert!(win.rotation_film_type(2).is_none(), "rescanning must respect prior edits");
+    let src = win.frame_source(2).unwrap();
+    let original = nv_store::RawReader::read(&src.path).unwrap();
+    assert_eq!((original.width, original.effective_height(), original.channels), (80, 120, 4));
+    for (i, p) in original.as_bytes().as_chunks::<4>().0.iter().enumerate() {
+        assert_eq!(&p[..3], &sideways.as_chunks::<3>().0[i]);
+        assert_eq!(p[3], infrared[i]);
+    }
+    {
+        let jobs = imp.export_jobs.borrow();
+        assert_eq!(jobs.len(), count + 1);
+        let super::export::JobState::Done(photo) = &jobs.last().unwrap().state else { panic!("no export") };
+        let export = nv_store::RawReader::read(photo).unwrap();
+        assert!(export.width > export.effective_height(), "automatic export uses the final orientation");
+    }
+
+    let root = imp.roll_root.borrow().clone().unwrap();
+    win.open_roll_at(&root);
+    win.select_frame(2);
+    wait_for(ready);
+    assert_eq!(win.orientation().rotation, 3);
+    win.do_undo();
+    assert!(win.orientation().is_identity());
+    win.do_redo();
+    assert_eq!(win.orientation().rotation, 3);
+    win.do_undo();
+    imp.prefs.borrow_mut().auto_rotate = false;
+    activate("auto-rotate");
+    wait_for(ready);
+    assert_eq!(win.orientation().rotation, 3);
+    activate("auto-rotate");
+    wait_for(ready);
+    win.do_undo();
+    assert!(win.orientation().is_identity(), "a second application must not add an undo step");
+    activate("auto-rotate");
+    activate("rotate-right");
+    wait_for(ready);
+    assert_eq!(win.orientation().rotation, 1, "a manual rotation overrides a pending result");
+
+    assert!(win.create_named_roll(dir, "Orient", false));
+    imp.prefs.borrow_mut().auto_rotate = true;
+    let files = [1, 3].map(|r| {
+        let path = dir.join(format!("sideways-{r}.pnm"));
+        let mut buf = b"P6\n80 120\n255\n".to_vec();
+        buf.extend(turned(r));
+        std::fs::write(&path, buf).unwrap();
+        path
+    });
+    win.import_raw_files(files.into());
+    wait_for(ready);
+    // The editor can represent a half turn by a pair of flips.
+    let angles = || [1, 2].map(|i| win.orientation_of(i).canonical());
+    let expected = |turns: [u8; 2]| turns.map(|rotation| Orientation { rotation, ..Orientation::IDENTITY }.canonical());
+    assert_eq!(angles(), expected([3, 1]));
+    activate("select-all-frames");
+    activate("rotate-left");
+    assert_eq!(angles(), expected([2, 0]));
+    activate("auto-rotate");
+    wait_for(ready);
+    assert_eq!(angles(), expected([3, 1]));
+    win.do_undo();
+    assert_eq!(angles(), expected([2, 0]));
+    win.do_redo();
+    assert_eq!(angles(), expected([3, 1]));
 }
 
 fn check_immich_credentials(win: &Window) {

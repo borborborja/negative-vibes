@@ -25,6 +25,7 @@ enum Loaded {
     Proxy(nv_process::Proxy, (u32, u32)),
 }
 
+#[derive(PartialEq)]
 pub(super) struct Source {
     pub path: PathBuf,
     pub is_preview: bool,
@@ -149,7 +150,7 @@ impl Window {
         }
     }
 
-    /// With the holder at the next frame, Scan gets its own fresh preview.
+    /// With the holder at the next frame, Scan can capture it directly.
     pub(super) fn update_scan_controls(&self) {
         if self.imp().busy.get() {
             return;
@@ -174,6 +175,11 @@ impl Window {
             self.clear_canvas();
             self.load_params_for(Some(idx));
             self.set_page(if self.imp().scan_target.get() == Some(idx) {
+                if self.imp().advance_from.borrow().is_some()
+                    && let Some(spinner) = self.imp().loading_picture.borrow().as_ref()
+                {
+                    spinner.start();
+                }
                 "canvas"
             } else if self.device_ready() {
                 "insert-film"
@@ -839,6 +845,7 @@ impl Window {
         let Some(root) = self.imp().roll_root.borrow().clone() else { return };
         let store = RollStore::from_parts(root, Roll::new(""));
         let jobs: Vec<(u32, PathBuf, PathBuf)> = sources.into_iter().enumerate().map(|(i, src)| (i as u32 + 1, src, store.scan_path(i as u32 + 1))).collect();
+        let film = self.imp().prefs.borrow().auto_rotate.then(|| self.effective_params(1).image_type);
 
         self.show_toast(tr("Importing…"));
         self.set_busy(true);
@@ -850,7 +857,8 @@ impl Window {
                         let r = RawReader::read_for_import(&src)
                             .and_then(|(b, has_ir)| {
                                 RawWriter::write_scan(&b, &dest)?;
-                                Ok((b.width, b.effective_height(), b.depth, b.channels, has_ir))
+                                let turn = film.and_then(|kind| super::orient::scan_rotation(&b, kind));
+                                Ok((b.width, b.effective_height(), b.depth, b.channels, has_ir, turn))
                             })
                             .map_err(|e| e.to_string());
                         (idx, src, dest, r)
@@ -866,11 +874,12 @@ impl Window {
             };
 
             let mut failures = Vec::new();
+            let mut turns = Vec::new();
             if let Some(roll) = win.imp().roll.borrow_mut().as_mut() {
                 for (idx, src, dest, result) in done {
                     let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned());
                     match result {
-                        Ok((w, h, depth, channels, has_ir)) => {
+                        Ok((w, h, depth, channels, has_ir, turn)) => {
                             let mut f = Frame::new(idx);
                             f.label = stem;
                             f.state = FrameState::Scanned;
@@ -888,8 +897,18 @@ impl Window {
                                 height_px: h,
                             });
                             roll.frames.push(f);
+                            if let Some(rotation @ 1..=3) = turn {
+                                turns.push((idx, rotation));
+                            }
                         }
                         Err(e) => failures.push(format!("{}: {e}", stem.unwrap_or_default())),
+                    }
+                }
+            }
+            if win.imp().prefs.borrow().auto_rotate {
+                for (idx, rotation) in turns {
+                    if Some(win.effective_params(idx).image_type) == film {
+                        win.apply_initial_rotation(idx, rotation);
                     }
                 }
             }

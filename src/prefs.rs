@@ -64,6 +64,8 @@ pub struct Prefs {
     pub open_after_export: bool,
     /// Preview as soon as the scanner is ready.
     pub auto_preview: bool,
+    /// Estimate the orientation once, at the first scan or import of a frame.
+    pub auto_rotate: bool,
     /// A sound when a scan is finished.
     pub completion_sound: bool,
     /// Resolution of the quick preview (the nearest the scanner offers).
@@ -112,6 +114,7 @@ impl Default for Prefs {
             guided_on_start: false,
             open_after_export: false,
             auto_preview: false,
+            auto_rotate: false,
             completion_sound: false,
             preview_dpi: 300,
             scan_ir: true,
@@ -183,6 +186,7 @@ mod tests {
         let p = Prefs {
             export: ExportSettings { template: "{date}-{frame}".into(), after_scan: false, ..Default::default() },
             scan_dpi: 3600,
+            auto_rotate: true,
             mark_colour: [0.0, 0.8, 0.2],
             guided_on_start: false,
             ..Default::default()
@@ -198,6 +202,7 @@ mod tests {
         assert_eq!(Prefs::default().appearance, Appearance::System);
         let old: Prefs = serde_json::from_str(r#"{"scan_dpi": 600}"#).unwrap();
         assert_eq!(old.appearance, Appearance::System);
+        assert!(!old.auto_rotate);
         assert!(old.correct_ir && !old.immich_saved);
         let dark: Prefs = serde_json::from_str(r#"{"appearance": "dark"}"#).unwrap();
         assert_eq!(dark.appearance, Appearance::Dark);

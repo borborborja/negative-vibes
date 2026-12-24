@@ -1,7 +1,7 @@
 # Negative Vibes · es
 msgid ""
 msgstr ""
-"Project-Id-Version: negative-vibes 0.3.0\n"
+"Project-Id-Version: negative-vibes 0.4.0\n"
 "PO-Revision-Date: 2026-12-24 00:00+0000\n"
 "Last-Translator: Negative Vibes contributors\n"
 "Language-Team: es\n"
@@ -182,6 +182,9 @@ msgstr "Niveles automáticos"
 msgid "Auto-estimated from rebate borders"
 msgstr "Se calcula a partir de los bordes sin exponer"
 
+msgid "Automatic Rotation"
+msgstr "Giro automático"
+
 msgid "Automatic film base restored"
 msgstr "Base de película automática restaurada"
 
@@ -319,6 +322,9 @@ msgstr "Revisa las coordenadas. La latitud debe estar entre −90 y 90 y la long
 
 msgid "Check the date. Use a year, year and month, or a full date."
 msgstr "Revisa la fecha. Indica el año, el año y el mes o una fecha completa."
+
+msgid "Checking orientation…"
+msgstr "Comprobando la orientación…"
 
 msgid "Checking…"
 msgstr "Comprobando…"
@@ -490,6 +496,9 @@ msgstr "No se han podido abrir los archivos. {e}"
 
 msgid "Could not reach Immich. Check the server address, network and certificate."
 msgstr "No se ha podido conectar con Immich. Comprueba el servidor, la red y el certificado."
+
+msgid "Could not read the photos to check their orientation"
+msgstr "No se han podido leer las fotos para comprobar su orientación"
 
 msgid "Could not record the export: {e}"
 msgstr "No se ha podido registrar la exportación. {e}"
@@ -1367,6 +1376,9 @@ msgstr "No quedan fotogramas con vista previa por escanear"
 msgid "No previewed frames to analyse"
 msgstr "No hay vistas previas para analizar"
 
+msgid "No rotation needed"
+msgstr "No hace falta girar la foto"
+
 msgid "No scanner is ready"
 msgstr "No hay ningún escáner listo"
 
@@ -1469,6 +1481,12 @@ msgstr "Abre la página del fabricante en el navegador"
 msgid "Orange filter"
 msgstr "Filtro naranja"
 
+msgid "Orientation unclear. No photos were rotated."
+msgstr "No se ha podido determinar la orientación. Las fotos siguen como estaban."
+
+msgid "Orientation"
+msgstr "Orientación"
+
 msgid "Original Photograph"
 msgstr "Fotografía original"
 
@@ -1528,6 +1546,9 @@ msgstr "Porcentaje…"
 
 msgid "Photo and dust mask"
 msgstr "Foto y máscara para retoque (16 bits)"
+
+msgid "Photo rotated · Undo with Ctrl+Z"
+msgstr "Foto girada · Ctrl+Z para deshacer"
 
 msgid "Photo version"
 msgstr "Versión de la foto"
@@ -1784,6 +1805,9 @@ msgstr "Nombre del carrete"
 msgid "Rolls and Scanning"
 msgstr "Carretes y escaneo"
 
+msgid "Rotate Automatically"
+msgstr "Girar automáticamente"
+
 msgid "Rotate Left"
 msgstr "Girar a la izquierda"
 
@@ -1801,6 +1825,12 @@ msgstr "Girar a la izquierda"
 
 msgid "Rotate right"
 msgstr "Girar a la derecha"
+
+msgid "Rotated automatically"
+msgstr "Giro automático aplicado"
+
+msgid "Rotated {count} of {total} photos · Undo with Ctrl+Z"
+msgstr "Fotos giradas · {count} de {total} · Ctrl+Z para deshacer"
 
 msgid "Samples"
 msgstr "Muestras"
@@ -2216,6 +2246,9 @@ msgstr "El escáner ha comunicado un problema"
 msgid "The selected frames and their unshared scans will be deleted from this roll. This cannot be undone."
 msgstr "Se eliminarán los fotogramas seleccionados y los escaneos que no comparten con otros. Esta acción es irreversible."
 
+msgid "The selection changed. No photos were rotated."
+msgstr "La selección ha cambiado. No se ha girado ninguna foto."
+
 msgid "The shipped profiles cannot be changed or removed"
 msgstr "Los perfiles incluidos no se pueden modificar ni eliminar"
 
@@ -2323,6 +2356,9 @@ msgstr "Usar escáner"
 
 msgid "Use Your Own Google Client"
 msgstr "Usar un cliente de Google propio"
+
+msgid "Use faces and the sky to orient new scans and imports. Leave the photo as it is when unsure."
+msgstr "Usa las caras y el cielo para orientar cada foto al escanearla o importarla. Si hay dudas, conserva el giro actual."
 
 msgid "Use recommended resolution ({dpi} ppi)"
 msgstr "Usar la resolución recomendada ({dpi} ppp)"
@@ -2441,8 +2477,8 @@ msgstr "Alejar"
 msgid "Zoom to 1:1 or more for the full-quality view"
 msgstr "Amplía al 100 % o más para ver la imagen a máxima calidad"
 
-msgid "\nAfter each scan, advance the film and choose the final scan in the banner. A preview runs first."
-msgstr "\nTras cada escaneo, avanza la película y elige el escaneo final en el aviso. Primero se genera una vista previa."
+msgid "\nAfter each scan, advance the film and choose Final scan to scan the entire next frame directly."
+msgstr "\nTras cada escaneo, avanza la película y pulsa Escaneo final para escanear directamente todo el fotograma siguiente."
 
 msgid "\nThe scanner has not answered for 30 seconds. Press Stop, switch the scanner off and on again, and try again."
 msgstr "\nEl escáner lleva 30 segundos sin responder. Pulsa «Detener», apágalo, enciéndelo y vuelve a intentarlo."

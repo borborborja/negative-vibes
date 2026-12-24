@@ -20,6 +20,7 @@ pub mod settings;
 pub mod straighten;
 pub mod tiles;
 mod tone;
+pub mod upright;
 
 pub use analysis::{FrameAnalysis, analyse_frame, analysis_fields, roll_analysis};
 pub use colour::{ColourParams, GREY_PRESETS, GreyMix};

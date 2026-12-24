@@ -356,9 +356,12 @@ pixels). Freeze one translation in scan coordinates for all tiles. Resampling is
 - **Multi-frame preview** (flatbeds with film guides, strip feeders): one preview shows several
   frames; frame detection finds them.
 - **Manual advance** (OpticFilm 8100/8200i/8300i): the scanner sees one frame window and the
-  holder is pushed by hand. After a scan, move the film and choose **Preview only** or
-  **Preview → Final scan**. Each step displays its resolution. In **Scan All** the banner
-  offers the complete sequence for the next frame.
+  holder is pushed by hand. After a scan, move the film and choose **Preview only** to
+  adjust the crop or **Final scan** to capture the entire next frame at the chosen resolution.
+  In **Scan All** the banner offers the direct final scan. While the banner is visible the
+  main Scan action also reserves a fresh frame, independent of the current selection. The
+  roll supplies the film type, infrared and pass settings. A separate IR lamp pass can
+  still be required. Cancellation restores the prompt and drops an untouched reservation.
 
 The quirks file declares the kind; without an entry a device whose full scan area is smaller
 than 40 × 30 mm is treated as manual advance. Pressing a scanner button to continue the loop is
@@ -1015,11 +1018,20 @@ the bottom. The Scan a Roll guide docks beside the picture in a third split view
    window becomes frame 1 (manual advance).
 2. **Adjust** the first frame with **Whole Roll** scope so the settings become the roll's
    defaults; **Analyse Roll** measures the roll's film base and range.
-3. **Scan** one frame, the selection, or all frames. A scan is taken inside the frame's own
+3. **Scan** one frame, the selection, or all frames. A previewed frame uses its own
    rectangle, so Scan All can scan frames cut from one preview. Each job acquires the raw into
    the roll and then exports it with the naming template; the next frame scans while the
    previous one exports.
 4. **Re-export** at any time: change settings, then **Export** (Ctrl+E) re-renders from the raw.
+
+**Automatic Rotation** is opt-in. The first final scan or import runs a local test on a
+small positive, before any automatic export. It compares all four quarter turns using
+contrast around the eyes, cheeks and mouth and the position of a likely sky above
+textured ground. There are no learned weights, network requests or face records. Weak,
+closely matched or contradictory cues leave the orientation unchanged. Manual turns,
+rescans, calibration and reopening a roll bypass automatic correction. The frame menu
+can run the same check explicitly on a selection. The stored turn is absolute, undoable
+and shared by the canvas, thumbnails, rendered exports and masks. Raw pixels stay intact.
 
 ### 8.5 Guided flow: Scan a Roll
 
@@ -1034,7 +1046,7 @@ Open Folder, Scan Another Roll).
 
 - **Preferences** (Ctrl+,): **General** (the guide at start, preview when the scanner is ready,
   export after each scan, open the exported picture, completion sound, the Mark colour, restore
-  defaults), **Scanning** (preview and scan resolution, infrared by default, samples,
+  defaults), **Scanning** (automatic rotation, preview and scan resolution, infrared by default, samples,
   multi-exposure, the two alignment limits), **Output** (format including DNG, name template,
   folder, colour space, embedded profile and metadata), **Colour** (the scanner profile new rolls
   start with, a shortcut to IT8 calibration), **Film Profiles** (your profiles: import, export,

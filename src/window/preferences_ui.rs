@@ -151,6 +151,14 @@ impl Window {
 
         // ── Scanning ─────────────────────────────────────────────────────────
         let scanning = adw::PreferencesPage::builder().title(tr("Scanning")).icon_name("scanner-symbolic").build();
+        let orientation = group(tr("Orientation"), "");
+        orientation.add(&switch(
+            tr("Automatic Rotation"),
+            tr("Use faces and the sky to orient new scans and imports. Leave the photo as it is when unsure."),
+            prefs.auto_rotate,
+            &save,
+            |p, v| p.auto_rotate = v,
+        ));
         let steps = self.resolutions();
         let labels: Vec<String> = steps.iter().map(|d| dpi_label(*d)).collect();
         let res = group(tr("Resolution"), tr("What a new roll starts with"));
@@ -206,7 +214,7 @@ impl Window {
         align.add(&spin(tr("Passes"), tr("Between the passes of a multi-sample or multi-exposure scan"), prefs.pass_align_limit as f64, (0.0, 64.0, 1.0), &save, |p, v| {
             p.pass_align_limit = v as u32
         }));
-        for g in [&res, &capture, &align] {
+        for g in [&orientation, &res, &capture, &align] {
             scanning.add(g);
         }
 

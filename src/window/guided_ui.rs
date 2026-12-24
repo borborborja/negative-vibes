@@ -347,7 +347,7 @@ impl Window {
         if imp.guide_action.get() || imp.guide.borrow().is_none() {
             return;
         }
-        // The banner and the loop's own previews keep a guided loop going.
+        // The banner keeps a guided loop going.
         if imp.batch_loop.get() {
             return;
         }
@@ -451,7 +451,7 @@ impl Window {
                 g.scan_status.set_label(&tr_format!(
                     "{scanned} of {total} frame(s) scanned.{}{}",
                     if imp.busy.get() { tr(" Scanning…") } else { "" },
-                    if manual { tr("\nAfter each scan, advance the film and choose the final scan in the banner. A preview runs first.") } else { "" },
+                    if manual { tr("\nAfter each scan, advance the film and choose Final scan to scan the entire next frame directly.") } else { "" },
                     scanned = scanned,
                     total = total
                 ));

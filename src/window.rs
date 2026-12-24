@@ -109,12 +109,12 @@ pub(crate) mod imp {
         pub batch_done: Cell<u32>,
         /// Do not export what this batch scans.
         pub batch_raw_only: Cell<bool>,
-        /// Manual-advance scanner: after each frame, preview and scan the next.
+        /// Manual-advance scanner: prompt for the next frame after each scan.
         pub batch_loop: Cell<bool>,
         /// Frames the person asked to see the preview of, though they have a scan.
         pub preview_view: RefCell<std::collections::HashSet<u32>>,
-        /// The preview that is coming is to be scanned at once.
-        pub auto_scan_next: Cell<bool>,
+        /// Selection to restore if a direct scan of a new negative is cancelled.
+        pub advance_from: RefCell<Option<super::batch::AdvanceSelection>>,
         /// A scan of the IT8 target is under way for the calibration dialog: preview it, scan it
         /// (raw, at a resolution the patches do not need more of), then reopen the dialog.
         pub calibrate_after_scan: Cell<bool>,
@@ -759,6 +759,7 @@ impl Window {
         edit_menu.append(Some(tr("Select All")), Some("win.select-all-frames"));
         frame_menu.append_section(None, &edit_menu);
         let turn_menu = gio::Menu::new();
+        turn_menu.append(Some(tr("Rotate Automatically")), Some("win.auto-rotate"));
         turn_menu.append(Some(tr("Rotate Left")), Some("win.rotate-left"));
         turn_menu.append(Some(tr("Rotate Right")), Some("win.rotate-right"));
         turn_menu.append(Some(tr("Flip Horizontally")), Some("win.flip-horizontal"));
@@ -2049,7 +2050,14 @@ impl Window {
     // ── Undo / redo ───────────────────────────────────────────────────────────
     /// Show `params` after an undo or redo, putting the roll or the frame
     /// back where the original edit went, whatever the scope is now.
-    fn apply_history_step(&self, params: ProcessParams, scope: history::Scope) {
+    fn apply_history_step(&self, change: history::Change) {
+        let (params, scope) = match change {
+            history::Change::Adjust(params, scope) => (*params, scope),
+            history::Change::Turn(orientation) => {
+                self.restore_orientation(orientation);
+                return;
+            }
+        };
         let old = self.imp().proc_params.borrow().clone();
         self.sync_widgets(&params);
         *self.imp().proc_params.borrow_mut() = Some(params.clone());
@@ -2066,8 +2074,8 @@ impl Window {
             return;
         }
         let step = self.imp().history.borrow_mut().undo();
-        if let Some((params, scope)) = step {
-            self.apply_history_step(params, scope);
+        if let Some(change) = step {
+            self.apply_history_step(change);
         }
     }
 
@@ -2076,8 +2084,8 @@ impl Window {
             return;
         }
         let step = self.imp().history.borrow_mut().redo();
-        if let Some((params, scope)) = step {
-            self.apply_history_step(params, scope);
+        if let Some(change) = step {
+            self.apply_history_step(change);
         }
     }
 
@@ -2385,11 +2393,27 @@ impl Window {
 
     /// Scan the frame on the canvas, inside the rectangle drawn on it.
     pub(super) fn start_final_scan(&self) {
-        // Scan pressed with the holder still to be moved: preview the next frame, which gets a
-        // frame of its own, and scan that. Scanning now would replace the last frame's scan.
+        let imp = self.imp();
+        if imp.busy.get() || !self.device_ready() {
+            return;
+        }
+        // The holder has moved. The previous frame's crop and overrides no
+        // longer describe the film in the scanner. Reserve a fresh full frame
+        // before starting the normal final acquisition (including IR).
         if self.advancing() {
-            self.imp().auto_scan_next.set(true);
-            self.start_preview();
+            if !self.save_before_switch() {
+                self.end_batch();
+                return;
+            }
+            let previous = batch::AdvanceSelection { focus: self.selected(), frames: self.selected_indices() };
+            let Some(idx) = self.ensure_roll_and_frame(true) else {
+                self.end_batch();
+                return;
+            };
+            self.take_advance();
+            imp.advance_from.replace(Some(previous));
+            imp.raw_only.set(imp.batch_raw_only.get());
+            self.start_final_scan_of(idx, None);
             return;
         }
         if !self.imp().preview_ready.get() {
@@ -2416,6 +2440,9 @@ impl Window {
         self.imp().acquisition_dpi.set(self.final_scan_dpi());
         self.imp().scan_kind.set(imp::ScanKind::Final);
         self.begin_acquisition();
+        if self.imp().advance_from.borrow().is_some() {
+            self.load_selected_frame(idx);
+        }
         self.warn_if_ir_skipped();
         if let Some(app) = self.application() {
             app.activate_action("scan", None);
@@ -2798,6 +2825,9 @@ impl Window {
             self.set_page(if self.device_ready() { "insert-film" } else { "no-scanner" });
         }
         self.set_busy(false);
+        if let (Some(previous), Some(idx)) = (self.imp().advance_from.take(), target) {
+            self.cancel_advance(idx, previous);
+        }
     }
 
     /// Write the finished final scan into the roll's raw folder, off the UI
@@ -2840,17 +2870,28 @@ impl Window {
         self.set_scan_controls_sensitive(false, false);
         self.show_toast(tr("Saving scan…"));
         let scan_file = path.clone();
+        let film = self.rotation_film_type(frame_idx);
         let win_weak = self.downgrade();
         glib::MainContext::default().spawn_local(async move {
             let write_path = path.clone();
-            let result = gio::spawn_blocking(move || nv_store::RawWriter::write_scan_with_ir(&buf, ir.as_ref(), &write_path)).await;
+            let result = gio::spawn_blocking(move || {
+                nv_store::RawWriter::write_scan_with_ir(&buf, ir.as_ref(), &write_path)?;
+                Ok::<_, nv_store::StoreError>(film.and_then(|kind| orient::scan_rotation(&buf, kind)))
+            })
+            .await;
             let Some(win) = win_weak.upgrade() else { return };
             let calibrating = win.imp().calibrate_after_scan.replace(false);
             let mut saved = false;
             match result {
-                Ok(Ok(())) => {
+                Ok(Ok(turn)) => {
+                    // This belongs to the scan target even while another
+                    // frame is being edited. Commit it before queuing export.
+                    let rotated =
+                        turn.is_some_and(|rotation| rotation != 0 && !calibrating && win.rotation_film_type(frame_idx) == film && win.apply_initial_rotation(frame_idx, rotation));
                     win.record_scan(frame_idx, filename, dpi, depth, channels, w, h, has_ir);
-                    win.show_toast(&tr_format!("Saved frame {frame_idx} ({w}×{h}, {dpi} dpi)", frame_idx = frame_idx, w = w, h = h, dpi = dpi));
+                    win.imp().advance_from.take();
+                    let saved_frame = tr_format!("Saved frame {frame_idx} ({w}×{h}, {dpi} dpi)", frame_idx = frame_idx, w = w, h = h, dpi = dpi);
+                    win.show_toast(&if rotated { format!("{saved_frame} · {}", tr("Rotated automatically")) } else { saved_frame });
                     if win.imp().manual_advance.get() {
                         win.show_advance_banner();
                     }
@@ -2952,9 +2993,8 @@ impl Window {
     /// negative is already being edited.
     fn on_scan_done(&self, idx: u32) {
         self.update_info_label();
-        let calibrating = self.imp().calibrate_after_scan.get();
-        if self.imp().auto_scan_next.replace(false) || calibrating {
-            self.imp().raw_only.set(calibrating || self.imp().batch_raw_only.get());
+        if self.imp().calibrate_after_scan.get() {
+            self.imp().raw_only.set(true);
             let area = self.imp().roll.borrow().as_ref().and_then(|r| r.frame(idx)).and_then(|f| {
                 let [w, h] = f.preview_size?;
                 crate::canvas_geom::crop_to_rect(f.geometry.crop?, w, h)

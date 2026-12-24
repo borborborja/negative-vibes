@@ -12,6 +12,18 @@ Esta bifurcación de [Negative Vibes de Christian Schaller](https://github.com/c
 4. Abre **Metadatos** con **Ctrl+I** y revisa **Aplicar a**. Admite un año, año y mes, fecha completa, descripción, escáner, lugar y coordenadas. Las fechas parciales se guardan en XMP. Para compartir el lugar, activa **Incluir ubicación al exportar**. Puedes ocultar todas las ubicaciones de una exportación sin cambiar el carrete.
 5. Configura el servidor y las credenciales en **Preferencias → Immich** (**Ctrl+,**). Si activas **Recordar esta sesión**, el depósito de claves del sistema guarda la clave API o el token. Con **Ctrl+E** eliges las fotos y activas el envío para esa exportación.
 
+### Pasar al siguiente negativo
+
+Cuando aparezca el aviso, avanza la tira y pulsa **Escaneo final** o **Ctrl+Intro**. Se captura el fotograma completo a la resolución indicada, sin pasar antes por la vista previa. **+ IR** indica que también se capturará el infrarrojo. Mantén la tira quieta hasta que termine. El revelado y la exportación automática siguen los ajustes del carrete.
+
+Para comprobar el encuadre antes de escanear, elige **Solo vista previa** y ajusta el rectángulo. El escaneo final respetará ese recorte.
+
+### Girar las fotos automáticamente
+
+Activa **Preferencias → Escaneo → Giro automático** para los primeros escaneos definitivos y las importaciones. Viene desactivado. El programa compara las cuatro orientaciones en tu equipo, sin IA. Busca el contraste de los ojos, la nariz y la boca, y en exteriores también el cielo y el horizonte. Si las señales son débiles o se contradicen, deja la foto como está.
+
+Para probarlo con fotos ya guardadas, selecciónalas y elige **Girar automáticamente** con el botón derecho. **Ctrl+Z** deshace el giro. Al girar una selección, deshaz antes de cambiarla. El giro se aplica a la foto revelada y a la máscara. El TIFF original se conserva tal como se capturó.
+
 ### Comparar la limpieza de polvo
 
 Para un negativo en color, activa **Capturar infrarrojos** antes del escaneo definitivo. La marca **IR** junto al fotograma confirma que se guardó el canal. Para negativos en blanco y negro, diapositivas o fotos sin canal IR, puedes elegir la detección por software en **Detalle**.

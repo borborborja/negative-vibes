@@ -2,7 +2,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="preview-and-frames">
   <info>
     <link type="guide" xref="index" group="scan"/>
-    <revision pkgversion="0.3.0" date="2026-12-24" status="draft"/>
+    <revision pkgversion="0.4.0" date="2026-12-24" status="draft"/>
     <credit type="author"><name>Christian Schaller</name></credit>
     <desc>Find the frames, and scan strips one frame at a time.</desc>
   </info>
@@ -18,7 +18,8 @@
     <p>The frame menu (the three dots under the list) can duplicate, keep, reject or delete a frame. A duplicate has the same rectangle but no scan, which is useful to scan a frame again with other settings.</p>
   </section>
   <section id="one-at-a-time"><title>Scanners that take one frame at a time</title>
-    <p>Some scanners, such as the OpticFilm 8100, 8200i and 8300i, see one frame of the strip at a time. After each scan a banner asks you to move the film to the next frame. After moving the holder, choose <gui>Preview only</gui> to check the framing or <gui>Preview → Final scan</gui> to run both steps automatically. Each step shows its resolution. In <gui>Scan All</gui> the banner offers the full sequence. You can click an earlier frame and edit it while the scanner works on the new frame.</p>
+    <p>Some scanners, such as the OpticFilm 8100, 8200i and 8300i, see one frame at a time. When the banner appears, advance the film. Choose <gui>Final scan</gui> or press <keyseq><key>Ctrl</key><key>Enter</key></keyseq> to capture the entire next frame at the resolution shown, without a preview. The new frame uses the roll’s settings. <gui>+ IR</gui> means the app will request infrared. Keep the film still until the scan finishes.</p>
+    <p>To check the framing first, choose <gui>Preview only</gui>, adjust the rectangle and press <gui>Scan</gui>. In <gui>Scan All</gui> the banner offers the direct final scan. You can edit an earlier picture while the new frame scans.</p>
   </section>
   <section id="scan-or-preview"><title>Preview or scan on the screen</title>
     <p>After a frame has been scanned, the picture shows the scan, not the preview. To go back to the preview, for instance to draw the rectangle again, choose <gui>Show Preview or Scan</gui> in the frame menu. Choose it again to return to the scan.</p>

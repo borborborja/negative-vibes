@@ -148,6 +148,12 @@ fn a_7200_dpi_frame_is_reduced_once_and_then_renders_interactively() {
     assert!(proxy.width * proxy.height <= nv_process::DEFAULT_PROXY_PIXELS);
 
     let params = params_for(0);
+    // The automatic check works from the scan in memory, without rendering
+    // a full-resolution positive. Repeating test stripes have no "up".
+    let t = std::time::Instant::now();
+    let small = Proxy::from_raw(&raw, nv_process::upright::PROXY_PIXELS);
+    assert_eq!(nv_process::upright::estimate(&small, params.image_type), None);
+    eprintln!("orientation: {}x{} reduced to {}x{} in {:?}", w, h, small.width, small.height, t.elapsed());
     let cache = RenderCache::default();
     let t = std::time::Instant::now();
     render_cached(&proxy, &params, &cache);

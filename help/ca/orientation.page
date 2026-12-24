@@ -2,10 +2,13 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="orientation" xml:lang="ca">
   <info>
     <link type="guide" xref="index" group="develop"/>
-    <revision pkgversion="0.2.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.4.0" date="2026-12-24" status="final"/>
     <desc>Corregeix l’orientació d’un o de diversos negatius.</desc>
   </info>
   <title>Girs i enquadrament</title>
+  <p>A <gui>Preferències</gui>, obre <gui>Escaneig</gui> i activa <gui>Gir automàtic</gui>. S’aplica al primer escaneig definitiu i en importar. La vista prèvia es manté en la posició del portanegatius i es respecten els girs manuals.</p>
+  <p>Per a les fotos que ja tens desades, selecciona’n una o més, prem el botó dret i tria <gui>Gira automàticament</gui>. Es comparen quatre orientacions al teu equip, sense IA. El programa busca la posició dels ulls i la boca, el cel i l’horitzó. Si els indicis són febles o contradictoris, conserva l’orientació actual.</p>
+  <p>Comprova el resultat, sobretot amb cares de perfil o persones ajagudes. Per desfer el gir, prem <key>Ctrl+Z</key> abans de canviar la selecció. La foto revelada i la màscara giren juntes. L’escaneig original queda intacte.</p>
   <p>Selecciona els fotogrames i prem <key>Ctrl+←</key> o <key>Ctrl+→</key> per girar-los un quart de volta. El menú contextual també permet capgirar-los en horitzontal o vertical.</p>
   <p>A <gui>Conversió</gui>, fes servir <gui>Redreça</gui> per corregir uns graus. El revelatge amplia lleugerament la imatge per cobrir les cantonades. Comprova les vores a mida real.</p>
 </page>

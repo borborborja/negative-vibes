@@ -176,6 +176,16 @@ impl Window {
         self.imp().roll.borrow().as_ref().and_then(|r| r.settings.with_ir).unwrap_or_else(|| self.imp().with_ir.get())
     }
 
+    /// A new negative inherits the roll's film type, even if the person
+    /// is inspecting a different type of film while advancing the holder.
+    pub(super) fn new_frame_with_ir(&self) -> bool {
+        if self.imp().roll.borrow().is_none() {
+            return self.scan_with_ir();
+        }
+        let film = self.imp().roll.borrow().as_ref().and_then(|r| r.settings.process.image_type).unwrap_or(nv_process::ImageType::ColourNegative);
+        self.imp().device_ir.get() && self.ir_requested() && film.supports_infrared()
+    }
+
     /// The reserved frame, not the one being edited, determines the actual
     /// passes. Recheck for each frame of a batch, including manual advance.
     pub fn scan_with_ir(&self) -> bool {
@@ -360,7 +370,6 @@ impl Window {
         row.set_selected(at as u32);
         self.imp().updating_ui.set(false);
         self.update_scan_size();
-        self.refresh_advance_banner();
     }
 
     /// The roll (and the session) scans at `dpi` from now on.
@@ -371,11 +380,11 @@ impl Window {
         }
         self.schedule_autosave();
         self.update_scan_size();
-        self.refresh_advance_banner();
     }
 
     /// "1714 × 1150 px, 11.3 MB at 16 bit" for the rectangle on the preview.
     pub(super) fn update_scan_size(&self) {
+        self.refresh_advance_banner();
         self.update_passes_rows();
         let allowed = self.selection_allows_ir();
         let capture_ir = allowed && self.ir_requested();
@@ -392,8 +401,9 @@ impl Window {
             row.set_subtitle(tr("Connect a scanner to see the size"));
             return;
         };
-        let (w, h, bytes) = scan_size(window, self.frame_rect(), self.scan_dpi());
-        if self.imp().device_ir.get() && capture_ir {
+        let (area, with_ir) = if self.advancing() { (None, self.new_frame_with_ir()) } else { (self.frame_rect(), self.imp().device_ir.get() && capture_ir) };
+        let (w, h, bytes) = scan_size(window, area, self.scan_dpi());
+        if with_ir {
             // The infrared plane is one more sample per pixel.
             row.set_subtitle(&tr_format!("{w} × {h} px, {} as 16-bit colour and infrared", human_bytes(bytes / 3 * 4), w = w, h = h));
         } else {
