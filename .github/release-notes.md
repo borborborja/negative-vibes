@@ -12,7 +12,7 @@ El archivo `SHA256SUMS` permite comprobar la descarga con `sha256sum --ignore-mi
 
 - **Ctrl+N** guarda el carrete actual y abre uno vacío con el nombre que elijas.
 - **Ctrl o Mayús + clic** selecciona varios fotogramas. El botón derecho abre las acciones de edición y exportación. Puedes editar los anteriores mientras capturas el siguiente.
-- **Ctrl+I** abre los metadatos del carrete y de la selección. Admite fecha parcial, descripción, escáner, lugar y coordenadas. Al exportar puedes excluir todas las ubicaciones.
+- **Ctrl+I** abre los metadatos del carrete y de la selección. Admite fecha parcial, descripción, escáner, lugar y coordenadas. Si la selección mezcla permisos, puedes conservar la decisión de cada foto o aplicar una opción común. Al exportar puedes excluir todas las ubicaciones.
 - En **Immich** puedes conectar con correo y contraseña, clave API o token de sesión, elegir o crear un álbum y editar su nombre y descripción. Activa el envío en **Exportar**.
 - En **Preferencias** puedes elegir castellano, català, inglés o el idioma del sistema. Reinicia para aplicar el cambio.
 - El OpticFilm 8200i original usa `genesys` y solicita una segunda pasada si el controlador ofrece infrarrojos. La revisión GL128 conserva el controlador específico. Se ha verificado la detección en una unidad original de 16 bits a 900, 1800, 3600 y 7200 ppp. La captura y la segunda pasada se han probado por simulación.

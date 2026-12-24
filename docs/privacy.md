@@ -34,8 +34,8 @@ or delete any picture or album already in your library.
 
 **What it sends to Google.** Only when you export with *Send to Google Photos* turned on:
 
-- the exported picture file, and its description (the caption you wrote, the film, the roll
-  name and the frame number);
+- the exported picture file and, when embedding metadata, its description (the caption you wrote, the film, the roll
+  name and the frame number).
 - the name of the roll, as an album title, if *Put the Roll in an Album* is on.
 
 **What it keeps.** After you sign in, Google gives the application a refresh token. It is stored
@@ -70,4 +70,4 @@ The history is in the project's git repository.
 
 ## Contact
 
-Questions: christian.schaller@gmail.com or an issue at https://github.com/cschalle/negative-vibes/issues.
+This version is maintained in the [Negative Vibes fork](https://github.com/borborborja/negative-vibes). Please keep photos, GPS data and access credentials out of public reports.

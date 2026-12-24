@@ -170,6 +170,20 @@ overrides! {
     date_taken:String, camera:String, lens:String, film_stock:String, scanner:String,
 }
 
+impl Overrides {
+    /// A reused place replaces the entire previous address, including
+    /// coordinates that were different and therefore invisible in a group.
+    /// None restores inheritance when updating the whole roll.
+    pub fn replace_location(&mut self, place: Option<&Metadata>) {
+        self.place = place.map(|m| m.place.clone());
+        self.city = place.map(|m| m.city.clone());
+        self.province = place.map(|m| m.province.clone());
+        self.country = place.map(|m| m.country.clone());
+        self.gps = place.map(|m| m.gps.clone());
+        self.private_location = place.map(|m| m.private_location);
+    }
+}
+
 /// `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, or either of the last with `Thh:mm[:ss]`.
 pub fn valid_date(s: &str) -> bool {
     let s = s.trim();
@@ -535,6 +549,23 @@ mod tests {
         assert_eq!(parse_coordinates("https://openstreetmap.org/#map=15/41.3/-2.0"), Some([41.3, -2.]));
         assert_eq!(parse_coordinates("geo:41.5,-2.25?z=12"), Some([41.5, -2.25]));
         assert!(parse_coordinates("https://openstreetmap.org/?mlon=0#map=15/41/2").is_none());
+    }
+
+    #[test]
+    fn replacing_an_address_clears_an_old_fix_without_erasing_other_overrides() {
+        let home = Metadata { city: "Girona".into(), gps: "41.98, 2.82".into(), ..Default::default() };
+        let mut patch = Overrides { caption: Some("Flowers".into()), gps: Some("1.0, 2.0".into()), ..Default::default() };
+        let away = Metadata { place: "Elsewhere".into(), private_location: true, ..Default::default() };
+        patch.replace_location(Some(&away));
+        let mut m = home.clone();
+        patch.apply_to(&mut m);
+        assert!(m.city.is_empty() && m.gps.is_empty() && m.for_export().place.is_empty());
+        assert_eq!(m.caption, "Flowers");
+        patch.replace_location(None);
+        let mut restored = home.clone();
+        patch.apply_to(&mut restored);
+        assert_eq!(restored.gps, home.gps);
+        assert_eq!(restored.caption, "Flowers");
     }
 
     #[test]

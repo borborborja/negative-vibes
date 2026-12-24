@@ -344,6 +344,9 @@ msgstr "Limpiar finalizadas"
 msgid "Clear Masks"
 msgstr "Borrar máscaras"
 
+msgid "Clear location"
+msgstr "Borrar ubicación"
+
 msgid "Click to add a point, drag to move it, right-click to remove it"
 msgstr "Haz clic para añadir un punto, arrástralo para moverlo y pulsa el botón derecho para eliminarlo"
 
@@ -1004,6 +1007,9 @@ msgstr "En Immich, con datos pendientes · {reason}"
 msgid "In the default application"
 msgstr "En la aplicación predeterminada"
 
+msgid "Include in all selected photos"
+msgstr "Incluir en toda la selección"
+
 msgid "Include location in exports"
 msgstr "Incluir ubicación al exportar"
 
@@ -1033,6 +1039,9 @@ msgstr "JPEG en sRGB, lado largo de 3000 píxeles"
 
 msgid "Keep"
 msgstr "Conservar"
+
+msgid "Keep each photo’s setting"
+msgstr "Conservar la opción de cada foto"
 
 msgid "Keep the API key or session token in the system keyring."
 msgstr "Guarda la clave API o el token de sesión en el depósito de claves del sistema."
@@ -1114,6 +1123,9 @@ msgstr "Archivo local guardado. Immich · {reason}"
 
 msgid "Location"
 msgstr "Ubicación"
+
+msgid "Location in exports"
+msgstr "Ubicación al exportar"
 
 msgid "Location, date, scanner and description"
 msgstr "Ubicación, fecha, escáner y descripción"
@@ -1327,6 +1339,9 @@ msgstr "Aceptar"
 
 msgid "Off"
 msgstr "Desactivado"
+
+msgid "Omit from all selected photos"
+msgstr "Omitir en toda la selección"
 
 msgid "One grey channel, for black and white film"
 msgstr "Un canal de gris para película en blanco y negro"

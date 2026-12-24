@@ -108,6 +108,7 @@ fn edit_selection_during_scan_and_switch_rolls() {
     assert!(!imp.preview_ready.get());
     check_context_menu(&win);
     check_metadata(&win);
+    check_mixed_locations(&win);
     imp.roll.borrow_mut().as_mut().unwrap().settings.export.folder = Some(dir.join("exports"));
     imp.prefs.borrow_mut().open_after_export = false;
     win.queue_export(&[1, 2]);
@@ -240,6 +241,9 @@ fn check_metadata(win: &Window) {
         assert_eq!(m.date_taken, "1990");
         assert_eq!(info.scanner, "Plustek OpticFilm 8200i");
     }
+    assert!(win.upload_description(1, &settings).contains("La selecció"));
+    let disabled = nv_export::ExportSettings { embed_metadata: false, ..settings.clone() };
+    assert!(win.upload_description(1, &disabled).is_empty());
     let general = win.frame_metadata(3, &settings).0;
     assert_eq!(general.place, "Pont de Pedra");
     assert_eq!(general.coordinates(), Some([41.98, 2.82]));
@@ -248,6 +252,46 @@ fn check_metadata(win: &Window) {
     let roll = win.imp().roll_root.borrow().clone().unwrap();
     let saved = RollStore::open(&roll).unwrap();
     assert_eq!(saved.roll.frame(2).unwrap().metadata.gps.as_deref(), Some("40.5, -2.25"));
+}
+
+fn check_mixed_locations(win: &Window) {
+    // The first location is private. The third follows a public roll default.
+    let saved = win.imp().roll.borrow().as_ref().unwrap().frames.clone();
+    let focus = win.selected();
+    win.set_selection(vec![1, 3], Some(1));
+    win.sync_list_selection();
+    let change = |mode: u32| {
+        let d = show_dialog(win, "selection-metadata");
+        let choices = find(&d, &|r: &adw::ComboRow| r.title() == tr("Location in exports")).unwrap();
+        assert!(choices.is_visible());
+        assert_eq!(choices.selected(), 0);
+        choices.set_selected(mode);
+        set_field(&d, "Photographer", "Test");
+        apply(&d);
+    };
+    let exported = |i| win.frame_metadata(i, &win.export_settings()).0;
+    change(0);
+    assert!(exported(1).gps.is_empty());
+    assert_eq!(exported(3).coordinates(), Some([41.98, 2.82]));
+    change(1);
+    assert!(exported(1).gps.is_empty() && exported(3).gps.is_empty());
+    change(2);
+    assert_eq!(exported(1).coordinates(), Some([40.5, -2.25]));
+    assert_eq!(exported(3).coordinates(), Some([41.98, 2.82]));
+    let d = show_dialog(win, "selection-metadata");
+    find(&d, &|r: &adw::ActionRow| r.title() == tr("Clear location")).unwrap().emit_by_name::<()>("activated", &[]);
+    apply(&d);
+    for idx in [1, 3] {
+        assert!(exported(idx).gps.is_empty());
+        assert_eq!(exported(idx).creator, "Test");
+        assert_eq!(win.imp().roll.borrow().as_ref().unwrap().frame(idx).unwrap().metadata.gps.as_deref(), Some(""));
+    }
+    assert_eq!(exported(1).date_taken, "1990");
+    assert_eq!(exported(3).date_taken, "1987-06");
+    win.imp().roll.borrow_mut().as_mut().unwrap().frames = saved;
+    win.set_selection(vec![1, 2], focus);
+    win.sync_list_selection();
+    win.save_roll().unwrap();
 }
 
 fn check_immich_queue(win: &Window) {

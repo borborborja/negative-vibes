@@ -185,7 +185,10 @@ impl Window {
     }
 
     /// What Google Photos shows under the picture: what the person wrote, then the film and place in the roll.
-    fn upload_description(&self, idx: u32, settings: &ExportSettings) -> String {
+    pub(super) fn upload_description(&self, idx: u32, settings: &ExportSettings) -> String {
+        if !settings.embed_metadata {
+            return String::new();
+        }
         let (meta, info) = self.frame_metadata(idx, settings);
         let first = [meta.caption.trim(), meta.title.trim(), info.label.trim()].into_iter().find(|s| !s.is_empty());
         let film = [meta.film_stock.trim(), info.film_profile.trim()].into_iter().find(|s| !s.is_empty());

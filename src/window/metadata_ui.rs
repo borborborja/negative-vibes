@@ -4,7 +4,7 @@ use crate::i18n::tr;
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use nv_export::metadata::{self, Metadata};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 fn entry(title: &str) -> adw::EntryRow {
@@ -28,6 +28,8 @@ struct Form {
     place: adw::EntryRow,
     gps: adw::EntryRow,
     share: adw::SwitchRow,
+    mixed_share: adw::ComboRow,
+    replace_place: Rc<Cell<bool>>,
     date: adw::EntryRow,
     camera: adw::EntryRow,
     lens: adw::EntryRow,
@@ -56,6 +58,11 @@ impl Form {
                 .title(tr("Include location in exports"))
                 .subtitle(tr("When off, place names and GPS stay in this roll and are not sent to Immich."))
                 .build(),
+            mixed_share: adw::ComboRow::builder()
+                .title(tr("Location in exports"))
+                .model(&gtk::StringList::new(&[tr("Keep each photo’s setting"), tr("Omit from all selected photos"), tr("Include in all selected photos")]))
+                .build(),
+            replace_place: Rc::new(Cell::new(false)),
             date: entry(tr("Date Taken")),
             camera: entry(tr("Camera")),
             lens: entry(tr("Lens")),
@@ -71,6 +78,14 @@ impl Form {
         self.country.set_text(&m.country);
         self.gps.set_text(&m.gps);
         self.share.set_active(!m.private_location && has_location(m));
+    }
+
+    fn replace_place(&self, m: &Metadata) {
+        self.fill_place(m);
+        // Reusing an address does not grant permission to share it.
+        self.share.set_active(false);
+        self.mixed_share.set_selected(1);
+        self.replace_place.set(true);
     }
 
     fn fill(&self, m: &Metadata) {
@@ -107,7 +122,7 @@ impl Form {
             country: self.country.text().into(),
             place: self.place.text().into(),
             gps: self.gps.text().into(),
-            private_location: !self.share.is_active(),
+            private_location: if self.mixed_share.get_visible() { self.mixed_share.selected() != 2 } else { !self.share.is_active() },
             date_taken: self.date.text().replace('/', "-"),
             camera: self.camera.text().into(),
             lens: self.lens.text().into(),
@@ -151,6 +166,7 @@ impl Window {
         };
         let base = roll.settings.export.metadata.clone();
         let mut common = None::<Metadata>;
+        let mut mixed = false;
         let mut locations = std::collections::BTreeMap::new();
         if has_location(&base) {
             locations.insert(location_name(&base), base.clone());
@@ -163,15 +179,19 @@ impl Window {
             }
             if selected.contains(&f.index) {
                 if let Some(c) = &mut common {
-                    let private = c.private_location || m.private_location;
+                    mixed |= c.private_location != m.private_location || location_name(c) != location_name(&m);
                     c.retain_common(&m);
-                    c.private_location = private;
                 } else {
                     common = Some(m);
                 }
             }
         }
         let mut choices = [base, common.unwrap_or_default()];
+        // In a mixed selection the initial combo choice leaves every
+        // sharing decision alone. Never infer consent from a blank field.
+        if mixed {
+            choices[1].private_location = true;
+        }
         for m in &mut choices {
             if !has_location(m) {
                 m.private_location = true;
@@ -208,15 +228,31 @@ impl Window {
                 if let Some(i) = (row.selected() as usize).checked_sub(1)
                     && let Some(m) = locations.values().nth(i)
                 {
-                    form.fill_place(m);
+                    form.replace_place(m);
+                    row.set_selected(0);
                 }
             });
             place.add(&known);
         }
         for row in [&form.place, &form.city, &form.province, &form.country, &form.gps] {
             place.add(row);
+            let decision = form.mixed_share.downgrade();
+            row.connect_changed(move |_| {
+                if let Some(decision) = decision.upgrade()
+                    && decision.get_visible()
+                    && decision.selected() == 0
+                {
+                    decision.set_selected(1);
+                }
+            });
         }
         place.add(&form.share);
+        place.add(&form.mixed_share);
+        let clear = adw::ActionRow::builder().title(tr("Clear location")).activatable(true).build();
+        clear.add_suffix(&gtk::Image::from_icon_name("edit-clear-symbolic"));
+        let fields = form.clone();
+        clear.connect_activated(move |_| fields.replace_place(&Metadata::default()));
+        place.add(&clear);
         let scanner = self
             .selected()
             .and_then(|i| roll.frame(i)?.raw.as_ref().map(|r| r.scan.scanner.clone()))
@@ -258,6 +294,10 @@ impl Window {
             move |scope: &adw::ComboRow| {
                 let single = scope.selected() == 1;
                 form.fill(&initial[scope.selected() as usize]);
+                form.share.set_visible(!(single && mixed));
+                form.mixed_share.set_visible(single && mixed);
+                form.mixed_share.set_selected(0);
+                form.replace_place.set(false);
                 reset.set_active(false);
                 reset.set_visible(single);
                 replace.set_visible(!single);
@@ -305,18 +345,32 @@ impl Window {
                     if replace.is_active() {
                         for f in &mut roll.frames {
                             f.metadata.clear_changes(before, &after);
+                            if form.replace_place.get() {
+                                f.metadata.replace_location(None);
+                            }
                         }
                     }
                     *base = after;
                 } else {
+                    let replace_place = form.replace_place.get();
+                    let location_changed = replace_place || location_name(before) != location_name(&after);
+                    let preserve_sharing = mixed && form.mixed_share.selected() == 0;
                     for idx in &selected {
                         if let Some(f) = roll.frames.iter_mut().find(|f| f.index == *idx) {
                             if reset.is_active() {
                                 f.metadata = Default::default();
                             } else {
+                                let previous = (preserve_sharing && location_changed).then(|| {
+                                    let mut m = base.clone();
+                                    f.metadata.apply_to(&mut m);
+                                    m.private_location || !has_location(&m)
+                                });
                                 f.metadata.edit(before, &after, base);
-                                if location_name(before) != location_name(&after) {
-                                    f.metadata.private_location = Some(after.private_location);
+                                if replace_place {
+                                    f.metadata.replace_location(Some(&after));
+                                }
+                                if location_changed || (mixed && !preserve_sharing) {
+                                    f.metadata.private_location = Some(previous.unwrap_or(after.private_location));
                                 }
                             }
                         }

@@ -344,6 +344,9 @@ msgstr "Neteja les finalitzades"
 msgid "Clear Masks"
 msgstr "Esborra les màscares"
 
+msgid "Clear location"
+msgstr "Esborra la ubicació"
+
 msgid "Click to add a point, drag to move it, right-click to remove it"
 msgstr "Fes clic per afegir un punt, arrossega’l per moure’l i prem el botó dret per suprimir-lo"
 
@@ -1004,6 +1007,9 @@ msgstr "A l’Immich, amb dades pendents · {reason}"
 msgid "In the default application"
 msgstr "A l’aplicació predeterminada"
 
+msgid "Include in all selected photos"
+msgstr "Inclou-la a tota la selecció"
+
 msgid "Include location in exports"
 msgstr "Inclou la ubicació en exportar"
 
@@ -1033,6 +1039,9 @@ msgstr "JPEG en sRGB, costat llarg de 3000 píxels"
 
 msgid "Keep"
 msgstr "Conserva"
+
+msgid "Keep each photo’s setting"
+msgstr "Conserva l’opció de cada foto"
 
 msgid "Keep the API key or session token in the system keyring."
 msgstr "Desa la clau API o el testimoni de sessió a l’anell de claus del sistema."
@@ -1114,6 +1123,9 @@ msgstr "Fitxer local desat. Immich · {reason}"
 
 msgid "Location"
 msgstr "Ubicació"
+
+msgid "Location in exports"
+msgstr "Ubicació en exportar"
 
 msgid "Location, date, scanner and description"
 msgstr "Ubicació, data, escàner i descripció"
@@ -1327,6 +1339,9 @@ msgstr "D’acord"
 
 msgid "Off"
 msgstr "Desactivat"
+
+msgid "Omit from all selected photos"
+msgstr "Omet-la a tota la selecció"
 
 msgid "One grey channel, for black and white film"
 msgstr "Un canal de gris per a pel·lícula en blanc i negre"

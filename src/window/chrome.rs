@@ -291,7 +291,6 @@ impl Window {
             .version(env!("CARGO_PKG_VERSION"))
             .comments(tr("Scan colour and black-and-white film negatives and slides."))
             .website("https://github.com/borborborja/negative-vibes")
-            .issue_url("https://github.com/borborborja/negative-vibes/issues")
             .license_type(gtk::License::Gpl30)
             .copyright("© 2026 Christian Schaller")
             .build();
