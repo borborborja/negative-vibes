@@ -206,6 +206,7 @@ fn edit_selection_during_scan_and_switch_rolls() {
     check_ir_scan_default(&win, &dir);
     check_automatic_rotation(&win, &dir);
     check_immich_credentials(&win);
+    check_scanner_buttons(&win, &dir);
     win.close();
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -521,6 +522,7 @@ fn check_shared_raw(win: &Window) {
     assert_eq!(win.frame_source(copy).unwrap().path, original);
     let dialog = show_dialog(win, "delete-frame").downcast::<adw::MessageDialog>().unwrap();
     dialog.response("delete");
+    dialog.close();
     assert!(win.frame_source(copy).is_none());
     assert!(original.is_file());
     assert_eq!(win.frame_source(1).unwrap().path, original);
@@ -553,11 +555,14 @@ fn check_scanner_picker(win: &Window) {
     win.imp().choose_requested.set(true);
     win.handle_scan_event(ScanEvent::DeviceList(vec![other, plustek]));
     assert_eq!(*win.imp().scanner_name.borrow(), "Plustek OpticFilm 8200i");
+    #[cfg(target_os = "linux")]
+    assert_eq!(win.imp().device_buttons.get(), Some(nv_acquire::event::ButtonSource::Gl845));
     let dialog = gtk::Window::list_toplevels().into_iter().filter_map(|w| w.downcast::<adw::MessageDialog>().ok()).find(|w| w.is_visible()).unwrap();
     assert_eq!(find(&dialog, &|_: &gtk::DropDown| true).unwrap().selected(), 1);
     find(&dialog, &|_: &gtk::CheckButton| true).unwrap().set_active(true);
     snapshot(&dialog, "scanner");
     dialog.response("use");
+    dialog.close();
     assert_eq!(win.scan_dpi(), 3600);
     assert_eq!(win.preview_dpi(), 900);
     assert!(win.imp().manual_advance.get() && win.imp().device_ir.get());
@@ -934,4 +939,205 @@ fn check_immich_credentials(win: &Window) {
     if remember {
         assert!(requests[6].to_ascii_lowercase().contains("authorization: bearer mock-session"));
     }
+}
+
+/// Front-panel events travel through the real action, capture, TIFF and
+/// roll paths. No worker or USB device is attached to this GTK application.
+fn check_scanner_buttons(win: &Window, dir: &std::path::Path) {
+    use crate::prefs::{
+        Prefs,
+        buttons::{Action, Slot},
+    };
+    use nv_acquire::event::ButtonSource;
+    use nv_process::ImageType::{BwNegative, ColourNegative};
+    let imp = win.imp();
+    imp.prefs.borrow_mut().buttons = Default::default();
+    imp.prefs.borrow_mut().auto_rotate = false;
+    assert!(win.create_named_roll(dir, "Buttons", false));
+    imp.scan_state.replace(imp::ScanUiState::Ready { device_name: "test:0".into() });
+    imp.device_buttons.set(Some(ButtonSource::Sane));
+    imp.device_resolutions.replace(vec![900, 1800, 3600, 7200]);
+    imp.manual_advance.set(true);
+    imp.device_ir.set(true);
+    imp.device_exposure.set(false);
+    {
+        let mut roll = imp.roll.borrow_mut();
+        let settings = &mut roll.as_mut().unwrap().settings;
+        settings.resolution_dpi = Some(1800);
+        settings.with_ir = Some(false);
+        settings.process.image_type = Some(ColourNegative);
+        settings.export.after_scan = false;
+    }
+    let event = |i: usize, generation| {
+        let Slot(button, press) = Slot::ALL[i];
+        win.handle_scan_event(ScanEvent::ButtonPressed { button, press, generation });
+    };
+    let press = |i| event(i, imp.button_generation.get());
+    let dialog = show_dialog(win, "scanner-buttons").downcast::<adw::PreferencesWindow>().unwrap();
+    wait_for(|| dialog.is_mapped());
+    assert_eq!(dialog.visible_page_name().as_deref(), Some("buttons"));
+    let page = dialog.visible_page().unwrap();
+    let toggle = find(&page, &|r: &adw::SwitchRow| r.title() == tr("Use Scanner Buttons")).unwrap();
+    toggle.set_active(false);
+    press(2);
+    assert!(!imp.busy.get() && imp.button_count.get() == 0);
+    toggle.set_active(true);
+    let interval = find(&page, &|r: &adw::ComboRow| r.title() == tr("Time Between Presses")).unwrap();
+    interval.set_selected(2);
+    assert_eq!(Prefs::load().buttons.double_ms, 700);
+    interval.set_selected(1);
+    assert_eq!(Prefs::load().buttons.double_ms, 500);
+    // Without a window manager GTK may have no focused toplevel.
+    let focus = |window: &gtk::Window| {
+        if let Some(surface) = window.surface().and_downcast::<gtk::gdk::Toplevel>() {
+            surface.focus(gtk::gdk::CURRENT_TIME);
+        }
+        wait_for(|| window.is_active());
+    };
+    focus(dialog.upcast_ref());
+    win.handle_scan_event(ScanEvent::ButtonWatchStatus { generation: imp.button_generation.get(), ready: true });
+    press(2);
+    press(3);
+    assert!(!imp.busy.get() && win.all_frame_indices().is_empty());
+    assert_eq!(imp.button_count.get(), 2);
+    assert!(imp.button_status.upgrade().unwrap().subtitle().unwrap().contains(&Slot::ALL[3].title()));
+    snapshot(&dialog, "buttons");
+    let row = find(&page, &|r: &adw::ActionRow| r.widget_name() == "scanner-button-3").unwrap();
+    adw::prelude::ActionRowExt::activate(&row);
+    let editor = || find(&dialog, &|r: &adw::ComboRow| r.title() == tr("On Press") && r.is_mapped());
+    wait_for(|| editor().is_some());
+    let form = editor().unwrap().ancestor(adw::PreferencesPage::static_type()).unwrap();
+    let dropdown = |key| find(&form, &|r: &adw::ComboRow| r.title() == tr(key)).unwrap();
+    let ir = find(&form, &|r: &adw::SwitchRow| r.title() == tr("Capture Infrared")).unwrap();
+    assert!(!ir.is_sensitive() && !ir.is_active());
+    assert_eq!(dropdown("Film Type").selected(), 2);
+    assert_eq!(dropdown("On Press").subtitle().as_deref(), Some(tr("Completes the current preview or adds a new frame to the roll.")));
+    assert_eq!(Prefs::load().buttons.profiles[3], Slot::ALL[3].initial(), "viewing a profile must not edit it");
+    snapshot(&dialog, "buttons-bw");
+    dropdown("Film Type").set_selected(1);
+    assert!(ir.is_sensitive());
+    ir.set_active(true);
+    dropdown("Film Type").set_selected(2);
+    assert!(!ir.is_sensitive() && !ir.is_active());
+    dropdown("On Press").set_selected(1);
+    assert_eq!(dropdown("On Press").subtitle().as_deref(), Some(tr("Check the crop before scanning this frame.")));
+    assert!(!ir.is_visible());
+    dropdown("On Press").set_selected(0);
+    dropdown("Film Profile").set_selected(1);
+    assert_eq!(Prefs::load().buttons.profiles[3].stock, "kodak-tmax-400");
+    let entry = find(&form, &|r: &adw::EntryRow| r.title() == tr("New Profile Name")).unwrap();
+    entry.set_text("T-MAX");
+    find(&form, &|b: &gtk::Button| b.label().as_deref() == Some(tr("Save"))).unwrap().emit_clicked();
+    assert_eq!(Prefs::load().buttons.saved["T-MAX"], imp.prefs.borrow().buttons.profiles[3]);
+    let click = |label| {
+        wait_for(|| editor().is_some());
+        let form = editor().unwrap().ancestor(adw::PreferencesPage::static_type()).unwrap();
+        find(&form, &|b: &gtk::Button| b.label().as_deref() == Some(tr(label))).unwrap().emit_clicked();
+    };
+    click("Copy from Current Roll");
+    let copied = Prefs::load().buttons.profiles[3].clone();
+    assert_eq!((copied.film, copied.dpi, copied.infrared), (Some(ColourNegative), 1800, false));
+    click("Reset This Press");
+    assert_eq!(Prefs::load().buttons.profiles[3], Slot::ALL[3].initial());
+    click("Apply");
+    assert_eq!(Prefs::load().buttons.profiles[3].stock, "kodak-tmax-400");
+    assert_eq!(Prefs::load().buttons.profiles[2], Slot::ALL[2].initial());
+    let stale = imp.button_generation.get();
+    dialog.close();
+    win.present();
+    focus(win.upcast_ref());
+    event(2, stale);
+    assert!(!imp.busy.get(), "a diagnostic event cannot start a real capture");
+
+    // Double IntelliScan starts a single direct scan on a new roll.
+    press(3);
+    assert!(imp.busy.get() && !win.scan_with_ir());
+    assert_eq!(imp.scan_kind.get(), imp::ScanKind::Final);
+    assert_eq!(imp.scan_target.get(), Some(1));
+    assert_eq!(imp.acquisition_dpi.get(), 1800);
+    // Editing the binding while the scanner runs cannot retarget this photo.
+    let saved_profile = imp.prefs.borrow().buttons.profiles[3].clone();
+    imp.prefs.borrow_mut().buttons.profiles[3] = Slot::ALL[2].initial();
+    press(2);
+    assert_eq!(win.all_frame_indices(), [1]);
+    feed_image(win, 115);
+    win.handle_scan_event(ScanEvent::ScanDone);
+    wait_for(|| !imp.busy.get() && win.has_image());
+    assert_eq!(win.effective_params(1).image_type, BwNegative);
+    assert_eq!(win.effective_params(1).profile.id, "kodak-tmax-400");
+    imp.prefs.borrow_mut().buttons.profiles[3] = saved_profile;
+    let first = win.frame_source(1).unwrap();
+    assert!(win.advancing());
+
+    // A single IntelliScan requests colour + IR despite the roll IR switch.
+    press(2);
+    assert!(win.scan_with_ir());
+    assert_eq!(imp.scan_target.get(), Some(2));
+    feed_image(win, 108);
+    win.handle_scan_event(ScanEvent::ColorFrameDone);
+    win.handle_scan_event(ScanEvent::IrFrameStarted { width_px: 96, height_px: Some(64), bytes_per_line: 96, depth: 8 });
+    win.handle_scan_event(ScanEvent::DataChunk { offset: 0, data: vec![181; 96 * 64] });
+    win.handle_scan_event(ScanEvent::IrFrameDone);
+    win.handle_scan_event(ScanEvent::ScanDone);
+    wait_for(|| !imp.busy.get() && win.has_image());
+    assert_eq!(win.effective_params(2).image_type, ColourNegative);
+    assert!(win.frame_source(1).unwrap() == first);
+    let disk = RollStore::open(imp.roll_root.borrow().as_ref().unwrap()).unwrap().roll;
+    assert_eq!(disk.settings.with_ir, Some(false));
+    assert_eq!(disk.settings.process.image_type, Some(ColourNegative));
+    assert_eq!(disk.frame(1).unwrap().overrides.image_type, Some(BwNegative));
+    assert!(!disk.frame(1).unwrap().raw.as_ref().unwrap().has_ir);
+    assert!(disk.frame(2).unwrap().raw.as_ref().unwrap().has_ir);
+    assert_eq!(disk.frames.len(), 2);
+    snapshot(win, "buttons-roll");
+    win.take_advance();
+    press(3);
+    assert_eq!(imp.scan_target.get(), Some(3), "do not replace a finished scan");
+    win.handle_scan_event(ScanEvent::Cancelled);
+    assert!(!win.advancing() && imp.button_capture.borrow().is_none());
+    assert_eq!(win.all_frame_indices(), [1, 2]);
+    assert_eq!(win.selected(), Some(2));
+
+    // QuickScan double previews, then a single press finishes that same frame.
+    press(1);
+    assert_eq!(imp.scan_target.get(), Some(3));
+    assert_eq!(imp.scan_kind.get(), imp::ScanKind::Preview);
+    feed_image(win, 120);
+    win.handle_scan_event(ScanEvent::ScanDone);
+    wait_for(|| !imp.busy.get() && imp.preview_ready.get());
+    let area = [0.1, 0.1, 0.9, 0.9];
+    win.set_frame_rect(Some(area));
+    press(0);
+    assert_eq!(imp.scan_target.get(), Some(3));
+    assert_eq!(win.scan_area(), Some(area));
+    assert!(!win.scan_with_ir());
+    win.handle_scan_event(ScanEvent::Cancelled);
+    assert!(win.frame_source(3).unwrap().is_preview);
+    assert_eq!(win.all_frame_indices(), [1, 2, 3]);
+
+    imp.prefs.borrow_mut().buttons.profiles[0].action = Action::Disabled;
+    press(0);
+    assert!(!imp.busy.get());
+    {
+        let mut prefs = imp.prefs.borrow_mut();
+        let p = &mut prefs.buttons.profiles[3];
+        p.action = Action::Raw;
+        p.dpi = 7200;
+        p.samples = 4;
+        p.long_exposure = Some(2.);
+    }
+    press(3);
+    assert!(imp.raw_only.get() && !win.scan_with_ir());
+    assert_eq!(imp.acquisition_dpi.get(), 7200);
+    assert_eq!(win.scan_passes().total_scans(), 1);
+    win.handle_scan_event(ScanEvent::Cancelled);
+    assert!(!imp.raw_only.get() && imp.button_capture.borrow().is_none());
+    assert_eq!(win.effective_params(3).image_type, ColourNegative);
+    win.set_selection(vec![1, 2], Some(2));
+    press(2);
+    assert!(!imp.busy.get() && win.all_frame_indices() == [1, 2, 3]);
+    win.handle_scan_event(ScanEvent::DeviceList(Vec::new()));
+    assert!(imp.device_buttons.get().is_none());
+    press(3);
+    assert!(!imp.busy.get());
 }

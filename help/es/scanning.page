@@ -2,7 +2,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="scanning" xml:lang="es">
   <info>
     <link type="guide" xref="index" group="scan"/>
-    <revision pkgversion="0.4.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.4.0" date="2026-12-25" status="final"/>
     <desc>Ajusta la resolución y sigue trabajando mientras se guarda otra imagen.</desc>
   </info>
   <title>Escanear sin perder el hilo</title>
@@ -14,4 +14,15 @@
   <p>Con un portanegativos manual, desplaza la tira cuando aparezca el aviso. Pulsa <gui>Escaneo final</gui> o <key>Ctrl+Intro</key> para capturar todo el siguiente fotograma a la resolución indicada, sin vista previa. El nuevo fotograma usa los ajustes del carrete. La indicación <gui>+ IR</gui> confirma que se solicitará el canal infrarrojo. Mantén la tira quieta hasta que termine.</p>
   <p>Si necesitas ajustar el encuadre, elige <gui>Solo vista previa</gui>, marca el rectángulo y pulsa <gui>Escanear</gui>. En el escaneo por lotes, el aviso ofrece el escaneo final directo.</p>
   <p>Con una previsualización múltiple puedes escanear solo la selección. Varias muestras ayudan a reducir ruido. La multiexposición necesita control de exposición del escáner.</p>
+  <section id="hardware-buttons"><title>QuickScan e IntelliScan</title>
+    <p>Abre <gui>Botones del escáner…</gui> en el menú principal o <gui>Preferencias</gui> → <gui>Botones</gui>. Pulsa y suelta un botón aquí para ver su nombre, el gesto y el contador sin mover el escáner. Para escanear, cierra Preferencias y mantén activa la ventana principal. Las pulsaciones durante una captura se ignoran.</p>
+    <list>
+      <item><p>Pulsa <gui>QuickScan</gui> una vez para escanear con los ajustes del carrete o dos para hacer una vista previa.</p></item>
+      <item><p>Pulsa <gui>IntelliScan</gui> una vez para un negativo en color con infrarrojos si están disponibles, o dos para un negativo en blanco y negro sin infrarrojos.</p></item>
+    </list>
+    <p>Para una pulsación doble, pulsa y suelta dos veces el mismo botón. El intervalo inicial es de 500 ms. Si se registra una simple cuando querías una doble, aumenta el <gui>Tiempo entre pulsaciones</gui>. Una pulsación doble ejecuta una sola acción.</p>
+    <p>Elige una de las cuatro filas para cambiar la acción, personalizar la captura o aplicar un perfil guardado. <gui>Solo RAW</gui> omite la exportación automática. <gui>Restablecer esta pulsación</gui> recupera solo la asignación elegida.</p>
+    <p>El escaneo final completa la vista previa activa y respeta su recorte. Si la foto ya está escaneada, crea el siguiente fotograma en el mismo carrete. Avanza la tira a mano cuando se indique. El tipo de película y la emulsión se aplican solo al fotograma capturado.</p>
+    <note><p>La aplicación lee los sensores scan e intelliscan que indica SANE. La conexión USB directa en Linux también admite el OpticFilm 8200i original (07b3:130d, revisión 6.05). El portal de escáneres necesita que el controlador comunique las pulsaciones.</p></note>
+  </section>
 </page>

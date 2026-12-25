@@ -9,7 +9,7 @@ use super::Window;
 use crate::prefs::Prefs;
 
 /// Above this, the memory several passes need is more than a typical machine has.
-const MAX_PASSES_DPI: u32 = 3600;
+pub(super) const MAX_PASSES_DPI: u32 = 3600;
 
 /// Resolutions offered when the scanner has not said what it can do.
 const FALLBACK_DPI: [u32; 6] = [300, 600, 1200, 2400, 3600, 7200];
@@ -55,7 +55,7 @@ impl Window {
         *self.imp().device_resolutions.borrow_mut() = first.resolutions.clone();
         self.imp().film_window_mm.set(first.film_window_mm);
         self.imp().device_ir.set(first.ir != nv_device::IrStyle::None);
-        self.imp().device_buttons.set(!first.buttons.is_empty());
+        self.imp().device_buttons.set(nv_acquire::event::ButtonSource::for_scanner(first));
         if let Some(r) = self.imp().ir_row.borrow().as_ref() {
             r.set_visible(self.imp().device_ir.get());
         }
@@ -190,12 +190,20 @@ impl Window {
     /// passes. Recheck for each frame of a batch, including manual advance.
     pub fn scan_with_ir(&self) -> bool {
         self.imp().device_ir.get()
-            && self.ir_requested()
-            && self.imp().scan_target.get().map_or_else(|| self.selection_allows_ir(), |i| self.effective_params(i).image_type.supports_infrared())
+            && self.capture_ir_requested()
+            && self
+                .imp()
+                .scan_target
+                .get()
+                .map_or_else(|| self.selection_allows_ir(), |i| self.capture_film().unwrap_or_else(|| self.effective_params(i).image_type).supports_infrared())
+    }
+
+    fn capture_ir_requested(&self) -> bool {
+        self.imp().button_capture.borrow().as_ref().filter(|p| p.custom).map_or_else(|| self.ir_requested(), |p| p.infrared)
     }
 
     pub(super) fn warn_if_ir_skipped(&self) {
-        if self.imp().device_ir.get() && self.ir_requested() && !self.scan_with_ir() {
+        if self.imp().device_ir.get() && self.capture_ir_requested() && !self.scan_with_ir() {
             self.show_toast(tr("Scanning without infrared. Only colour negatives support infrared."));
         }
     }
@@ -203,6 +211,22 @@ impl Window {
     /// How the next final scan is made up of passes: the roll's choice, else the
     /// session's. Passes need memory for the sums, so very high resolutions scan once.
     pub fn scan_passes(&self) -> nv_acquire::passes::PassPlan {
+        let imp = self.imp();
+        if let Some(profile) = imp.button_capture.borrow().as_ref().filter(|p| p.custom) {
+            if self.final_scan_dpi() > MAX_PASSES_DPI {
+                return nv_acquire::passes::PassPlan::SINGLE;
+            }
+            return nv_acquire::passes::PassPlan {
+                samples: profile.samples,
+                long_exposure: profile.long_exposure.filter(|_| imp.device_exposure.get()),
+                max_offset: imp.prefs.borrow().pass_align_limit,
+            }
+            .normalised();
+        }
+        self.roll_passes()
+    }
+
+    fn roll_passes(&self) -> nv_acquire::passes::PassPlan {
         let imp = self.imp();
         let (samples, long) = {
             let roll = imp.roll.borrow();
@@ -233,7 +257,7 @@ impl Window {
     pub(super) fn update_passes_rows(&self) {
         let imp = self.imp();
         let Some((samples, me, long)) = imp.passes_rows.borrow().clone() else { return };
-        let plan = self.scan_passes();
+        let plan = self.roll_passes();
         imp.updating_ui.set(true);
         let roll = imp.roll.borrow();
         samples.set_value(roll.as_ref().and_then(|r| r.settings.samples).unwrap_or_else(|| imp.samples.get()) as f64);
@@ -424,14 +448,16 @@ impl Window {
             self.imp().long_exposure.set(p.long_exposure);
         }
 
-        let action = gio::SimpleAction::new("preferences", None);
-        let weak = self.downgrade();
-        action.connect_activate(move |_, _| {
-            if let Some(win) = weak.upgrade() {
-                win.open_preferences();
-            }
-        });
-        self.add_action(&action);
+        for (name, buttons) in [("preferences", false), ("scanner-buttons", true)] {
+            let action = gio::SimpleAction::new(name, None);
+            let weak = self.downgrade();
+            action.connect_activate(move |_, _| {
+                if let Some(win) = weak.upgrade() {
+                    win.open_preferences(buttons);
+                }
+            });
+            self.add_action(&action);
+        }
     }
 
     /// Put the preferred mark colour on the frame on screen and redraw it.

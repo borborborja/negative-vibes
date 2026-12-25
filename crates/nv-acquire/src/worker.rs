@@ -6,7 +6,8 @@ use async_channel::{Receiver, Sender};
 use nv_device::{AcquisitionPlan, DeviceCapabilities, IrStyle, Quirks, plan::OptionSetting};
 use nv_sane::{ScannerBackend, ScannerHandle, Session, parameters::FrameFormat};
 
-use crate::event::{ScanEvent, WorkerCmd};
+use crate::buttons::Watch;
+use crate::event::{ButtonWatch, ScanEvent, WorkerCmd};
 use crate::frame::FrameMeta;
 use crate::passes::{self, Accumulator, Layout, PassPlan};
 
@@ -59,16 +60,16 @@ impl AcquireWorker {
         let _ = self.cmd_tx.send_blocking(WorkerCmd::Cancel);
     }
 
-    /// Watch `device_name`'s front-panel buttons, reporting each press as
+    /// Watch the selected scanner, reporting each completed gesture as
     /// [`ScanEvent::ButtonPressed`]. Watching holds the scanner open, so other
     /// programs cannot use it meanwhile; stop with [`stop_watching`](Self::stop_watching).
-    pub fn watch_buttons(&self, device_name: String) {
-        let _ = self.cmd_tx.send_blocking(WorkerCmd::WatchButtons { device_name: Some(device_name) });
+    pub fn watch_buttons(&self, config: ButtonWatch) {
+        let _ = self.cmd_tx.send_blocking(WorkerCmd::WatchButtons(Some(config)));
     }
 
     /// Stop watching and let the scanner go.
     pub fn stop_watching(&self) {
-        let _ = self.cmd_tx.send_blocking(WorkerCmd::WatchButtons { device_name: None });
+        let _ = self.cmd_tx.send_blocking(WorkerCmd::WatchButtons(None));
     }
 
     pub fn quit(&self) {
@@ -177,17 +178,13 @@ fn run_worker(cmd_rx: Receiver<WorkerCmd>, evt_tx: Sender<ScanEvent>, quirks_pat
         };
 
         let Some(cmd) = cmd else {
-            // Nothing to do but watch. The slice is shorter than the poll
-            // interval so a command that arrives meanwhile is not left
-            // waiting half a second for the UI's Scan button to respond.
-            if let Some(w) = watch.as_mut()
-                && w.due()
-                && let Err(e) = w.poll(&evt_tx)
-            {
-                eprintln!("nv-acquire: button watch stopped: {e}");
-                watch = None;
+            if let Some(w) = watch.as_mut() {
+                if w.poll(&evt_tx) {
+                    std::thread::sleep(w.interval());
+                } else {
+                    watch = None;
+                }
             }
-            std::thread::sleep(WATCH_SLICE);
             continue;
         };
 
@@ -197,7 +194,7 @@ fn run_worker(cmd_rx: Receiver<WorkerCmd>, evt_tx: Sender<ScanEvent>, quirks_pat
             WorkerCmd::Probe => {
                 let resume = watch.take().map(Watch::suspend);
                 do_probe(session, &quirks, &evt_tx);
-                watch = Watch::resume(session, resume);
+                watch = Watch::update(None, session, resume, &evt_tx);
             }
 
             WorkerCmd::SelectScanners { parent_window } => {
@@ -208,7 +205,7 @@ fn run_worker(cmd_rx: Receiver<WorkerCmd>, evt_tx: Sender<ScanEvent>, quirks_pat
                     let _ = evt_tx.send_blocking(ScanEvent::Error(format!("select scanners: {e}")));
                 }
                 do_probe(session, &quirks, &evt_tx);
-                watch = Watch::resume(session, resume);
+                watch = Watch::update(None, session, resume, &evt_tx);
             }
 
             WorkerCmd::StartScan { device_name, resolution_dpi, with_ir, area, passes } => {
@@ -218,22 +215,13 @@ fn run_worker(cmd_rx: Receiver<WorkerCmd>, evt_tx: Sender<ScanEvent>, quirks_pat
                 // local would keep the handle open for the whole scan.
                 let resume = watch.take().map(Watch::suspend);
                 do_scan(session, &quirks, &evt_tx, &commands, &device_name, resolution_dpi, with_ir, area, passes);
-                watch = Watch::resume(session, resume);
+                watch = Watch::update(None, session, resume, &evt_tx);
             }
 
             WorkerCmd::Cancel => {} // Idle. Do not cancel a future scan.
 
-            WorkerCmd::WatchButtons { device_name } => {
-                watch = match device_name {
-                    // Already watching that device: leave the open handle be,
-                    // so a repeated request is not a close and reopen.
-                    Some(name) if watch.as_ref().is_some_and(|w| w.device_name == name) => watch,
-                    Some(name) => {
-                        drop(watch.take());
-                        Watch::start(session, name)
-                    }
-                    None => None,
-                };
+            WorkerCmd::WatchButtons(config) => {
+                watch = Watch::update(watch.take(), session, config, &evt_tx);
             }
         }
     }
@@ -245,7 +233,7 @@ fn run_worker(cmd_rx: Receiver<WorkerCmd>, evt_tx: Sender<ScanEvent>, quirks_pat
 /// carriage first), so an open right after a preview, or after the button watch resumes, can be
 /// answered with SANE_STATUS_DEVICE_BUSY. That passes within a few seconds; anything else fails
 /// at once.
-fn open_retrying(session: &dyn ScannerBackend, name: &str) -> nv_sane::Result<Box<dyn ScannerHandle>> {
+pub(crate) fn open_retrying(session: &dyn ScannerBackend, name: &str) -> nv_sane::Result<Box<dyn ScannerHandle>> {
     const BUSY: u32 = 3; // SANE_STATUS_DEVICE_BUSY
     let mut waited = std::time::Duration::ZERO;
     loop {
@@ -257,104 +245,6 @@ fn open_retrying(session: &dyn ScannerBackend, name: &str) -> nv_sane::Result<Bo
             }
             other => return other,
         }
-    }
-}
-
-/// How long the loop sleeps between turns while watching buttons. Shorter than
-/// [`WATCH_INTERVAL`] so a command does not wait for a whole poll period.
-const WATCH_SLICE: std::time::Duration = std::time::Duration::from_millis(100);
-
-/// How often the buttons are polled. The scanner queues a press until it is
-/// read, so this rate decides how soon a press is noticed, never whether it is
-/// noticed at all.
-const WATCH_INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
-
-/// An open scanner whose sensor options are being polled.
-struct Watch {
-    device_name: String,
-    handle: Box<dyn ScannerHandle>,
-    /// The sensor options to read, and the button each one reports.
-    sensors: Vec<(crate::event::ScanButton, nv_sane::OptionDescriptor)>,
-    /// The backend reports presses itself (the portal), so the sensors are only evidence that the
-    /// scanner has buttons and are not read.
-    events: bool,
-    last_poll: std::time::Instant,
-}
-
-impl Watch {
-    /// Open `device_name` and find its button sensors. `None` if it cannot be
-    /// opened or reports no button we act on, so the caller simply does not watch.
-    fn start(session: &dyn ScannerBackend, device_name: String) -> Option<Self> {
-        let handle = match open_retrying(session, &device_name) {
-            Ok(h) => h,
-            Err(e) => {
-                eprintln!("nv-acquire: cannot watch buttons on {device_name}: {e}");
-                return None;
-            }
-        };
-
-        let sensors: Vec<_> = handle
-            .all_options()
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|d| d.is_hardware_select() && d.is_soft_detect() && d.is_active())
-            .filter_map(|d| crate::event::ScanButton::from_option_name(&d.name).map(|b| (b, d)))
-            .collect();
-
-        if sensors.is_empty() {
-            return None;
-        }
-
-        let events = handle.reports_button_events();
-        Some(Self { device_name, handle, sensors, events, last_poll: std::time::Instant::now() })
-    }
-
-    /// Close the scanner, keeping only what it takes to start watching again.
-    ///
-    /// Dropping the handle is the whole point, and it has to happen before the
-    /// operation that needs the scanner: one SANE handle at a time, so a watch
-    /// still holding one turns the next `sane_open` into SANE_STATUS_DEVICE_BUSY.
-    /// Returning the name by value is what forces the rest of `self` to drop here.
-    fn suspend(self) -> String {
-        self.device_name
-    }
-
-    /// Start watching again after the operation that needed the scanner.
-    ///
-    /// A press made while the watch was down is not carried over: the
-    /// intervening `sane_open` discards what the scanner had queued. That
-    /// matches what the app does with a press during a scan anyway, which is
-    /// to ignore it rather than start a second scan once the first ends.
-    fn resume(session: &dyn ScannerBackend, device_name: Option<String>) -> Option<Self> {
-        Self::start(session, device_name?)
-    }
-
-    fn due(&self) -> bool {
-        self.last_poll.elapsed() >= WATCH_INTERVAL
-    }
-
-    /// Read each sensor once and report the presses.
-    ///
-    /// Reading a sensor consumes the press, so every `true` has to be turned
-    /// into an event here; there is no second chance to ask.
-    fn poll(&mut self, evt_tx: &Sender<ScanEvent>) -> Result<(), nv_sane::SaneError> {
-        self.last_poll = std::time::Instant::now();
-
-        if self.events {
-            while let Some(press) = self.handle.next_button(std::time::Duration::ZERO) {
-                if let Some(button) = crate::event::ScanButton::from_option_name(&press.option) {
-                    let _ = evt_tx.send_blocking(ScanEvent::ButtonPressed(button));
-                }
-            }
-            return Ok(());
-        }
-
-        for (button, desc) in &self.sensors {
-            if let nv_sane::OptionValue::Bool(true) = self.handle.get_option(desc)? {
-                let _ = evt_tx.send_blocking(ScanEvent::ButtonPressed(*button));
-            }
-        }
-        Ok(())
     }
 }
 
@@ -1185,14 +1075,14 @@ mod genesys_tests {
     fn cancellation_preserves_queued_commands_and_quit() {
         let (tx, rx) = async_channel::unbounded();
         let commands = Commands::new(rx);
-        tx.try_send(WorkerCmd::WatchButtons { device_name: None }).unwrap();
+        tx.try_send(WorkerCmd::WatchButtons(None)).unwrap();
         tx.try_send(WorkerCmd::Cancel).unwrap();
         let (events, rx) = async_channel::unbounded();
         let scanner = Scanner::default();
         do_scan(&scanner, &Quirks::default(), &events, &commands, "test:0", 900, false, None, PassPlan::SINGLE);
         assert!(matches!(rx.try_recv(), Ok(ScanEvent::Cancelled)));
         assert!(scanner.settings.borrow().is_empty());
-        assert!(matches!(commands.deferred.borrow_mut().pop_front(), Some(WorkerCmd::WatchButtons { device_name: None })));
+        assert!(matches!(commands.deferred.borrow_mut().pop_front(), Some(WorkerCmd::WatchButtons(None))));
         assert!(!commands.cancellation_requested());
         tx.try_send(WorkerCmd::Quit).unwrap();
         assert!(commands.cancellation_requested());

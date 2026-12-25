@@ -28,6 +28,7 @@ pub struct AdvanceBanner {
 pub struct AdvanceSelection {
     pub(super) focus: Option<u32>,
     pub(super) frames: Vec<u32>,
+    pub(super) banner: bool,
 }
 
 impl Window {
@@ -125,7 +126,9 @@ impl Window {
         } else {
             drop(roll);
         }
-        self.show_advance_banner();
+        if previous.banner {
+            self.show_advance_banner();
+        }
     }
 
     // Both the banner and the header must reserve a fresh frame, even when

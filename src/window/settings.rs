@@ -231,6 +231,7 @@ impl Window {
         }
 
         imp.analysing.set(true);
+        self.refresh_button_watch();
         self.show_toast(&match jobs.len() {
             1 | 2 => tr_format!("Analysing {} frame… three or more give a steadier result", jobs.len()),
             n => tr_format!("Analysing {n} frames…", n = n),
@@ -255,6 +256,7 @@ impl Window {
             }
             let Some(win) = weak.upgrade() else { return };
             win.imp().analysing.set(false);
+            win.refresh_button_watch();
             let Some(roll_wide) = roll_analysis(&results) else {
                 win.show_toast(tr("Could not analyse the roll"));
                 return;

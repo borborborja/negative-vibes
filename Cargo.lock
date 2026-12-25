@@ -1589,6 +1589,7 @@ name = "nv-acquire"
 version = "0.4.0"
 dependencies = [
  "async-channel",
+ "libc",
  "nv-device",
  "nv-process",
  "nv-sane",

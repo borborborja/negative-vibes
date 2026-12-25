@@ -196,6 +196,7 @@ impl Window {
         self.select_only(None);
         self.update_roll_title();
         self.show_opened_roll();
+        self.refresh_button_watch();
         let mut params = settings::base_params();
         if let Some(roll) = imp.roll.borrow().as_ref() {
             roll.settings.process.apply_to(&mut params);

@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use nv_export::ExportSettings;
 use serde::{Deserialize, Serialize};
 
+pub mod buttons;
+
 /// Resolution used until someone picks one.
 pub const DEFAULT_DPI: u32 = 1200;
 
@@ -64,6 +66,9 @@ pub struct Prefs {
     pub open_after_export: bool,
     /// Preview as soon as the scanner is ready.
     pub auto_preview: bool,
+    /// What each single or double press on the scanner does.
+    #[serde(deserialize_with = "buttons::read")]
+    pub buttons: buttons::ButtonSettings,
     /// Estimate the orientation once, at the first scan or import of a frame.
     pub auto_rotate: bool,
     /// A sound when a scan is finished.
@@ -94,6 +99,7 @@ pub struct Prefs {
 impl Prefs {
     /// Values brought into the ranges the program can use.
     pub fn normalised(mut self) -> Self {
+        self.buttons.normalise();
         self.samples = self.samples.clamp(1, 8);
         self.long_exposure = self.long_exposure.map(|e| e.clamp(1.5, 4.0));
         self.ir_align_limit = self.ir_align_limit.clamp(0, 64);
@@ -114,6 +120,7 @@ impl Default for Prefs {
             guided_on_start: false,
             open_after_export: false,
             auto_preview: false,
+            buttons: buttons::ButtonSettings::default(),
             auto_rotate: false,
             completion_sound: false,
             preview_dpi: 300,

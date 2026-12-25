@@ -2554,3 +2554,141 @@ msgstr "S’alinearan i combinaran {} escaneigs per fotograma"
 
 msgid "~/Pictures/Scans/&lt;roll&gt; (default)"
 msgstr "~/Pictures/Scans/&lt;rodet&gt; (predeterminada)"
+
+msgid "Above 3600 ppi the scanner makes one pass"
+msgstr "Per sobre de 3600 ppp es fa una sola passada"
+
+msgid "Apply a copy to this press. Each assignment keeps its own settings."
+msgstr "En aplicar un perfil se'n copia la configuració només a aquesta pulsació."
+
+msgid "Apply these settings only to the frame you capture."
+msgstr "Aquests paràmetres només s'apliquen al fotograma que capturis."
+
+msgid "Automatic"
+msgstr "Automàtica"
+
+msgid "Button Test"
+msgstr "Prova dels botons"
+
+msgid "Button test paused"
+msgstr "Prova en pausa"
+
+msgid "Buttons"
+msgstr "Botons"
+
+msgid "Choose a different name"
+msgstr "Tria un altre nom"
+
+msgid "Connect a scanner to test its buttons"
+msgstr "Connecta un escàner per provar-ne els botons"
+
+msgid "Connecting to the buttons…"
+msgstr "S'està connectant amb el tauler de l'escàner…"
+
+msgid "Copy from Current Roll"
+msgstr "Copia del rodet actual"
+
+msgid "Could not read the buttons. Check the connection and try again."
+msgstr "No s'han pogut llegir els botons. Comprova la connexió i torna-ho a provar."
+
+msgid "Customise Capture"
+msgstr "Personalitza la captura"
+
+msgid "Delete Saved Profile?"
+msgstr "Vols suprimir el perfil desat?"
+
+msgid "Disabled"
+msgstr "Desactivat"
+
+msgid "Double Press"
+msgstr "Doble pulsació"
+
+msgid "For colour negatives on compatible scanners"
+msgstr "Per a negatius en color amb escàners compatibles"
+
+msgid "Generic"
+msgstr "Genèric"
+
+msgid "IR if available"
+msgstr "Amb IR si està disponible"
+
+msgid "Infrared is off for this film type"
+msgstr "Aquest tipus de pel·lícula s'escaneja sense infraroigs"
+
+msgid "New Profile Name"
+msgstr "Nom del perfil nou"
+
+msgid "No IR"
+msgstr "Sense IR"
+
+msgid "On Press"
+msgstr "En prémer"
+
+msgid "On this scanner"
+msgstr "En aquest escàner"
+
+msgid "Press and release a scanner button"
+msgstr "Prem i deixa anar un botó de l'escàner"
+
+msgid "Profiles"
+msgstr "Perfils"
+
+msgid "RAW Only"
+msgstr "Només RAW"
+
+msgid "Reset This Press"
+msgstr "Restableix aquesta pulsació"
+
+msgid "Roll film"
+msgstr "Pel·lícula del rodet"
+
+msgid "Roll resolution"
+msgstr "Resolució del rodet"
+
+msgid "Roll settings"
+msgstr "Configuració del rodet"
+
+msgid "Saved Profiles"
+msgstr "Perfils desats"
+
+msgid "Scanner Buttons"
+msgstr "Botons de l'escàner"
+
+msgid "Scanner Buttons…"
+msgstr "Botons de l'escàner…"
+
+msgid "Scanner buttons are off"
+msgstr "Els botons de l'escàner estan desactivats"
+
+msgid "Select one frame to use the scanner buttons"
+msgstr "Selecciona un sol fotograma per utilitzar els botons de l'escàner"
+
+msgid "Single Press"
+msgstr "Pulsació simple"
+
+msgid "Test the buttons here without scanning. Close Preferences and keep the main window active to scan."
+msgstr "Aquí pots provar els botons sense escanejar. Per escanejar, tanca les preferències i mantén activa la finestra principal."
+
+msgid "This scanner reports no supported buttons"
+msgstr "Aquest escàner no indica que tingui botons compatibles"
+
+msgid "Time Between Presses"
+msgstr "Temps entre pulsacions"
+
+msgid "Unavailable on this scanner"
+msgstr "No disponible en aquest escàner"
+
+msgid "Use Scanner Buttons"
+msgstr "Utilitza els botons de l'escàner"
+
+msgid "Wait for the current scan to finish"
+msgstr "Espera que acabi l'escaneig"
+
+msgid "Wait for the preview to load"
+msgstr "Espera que es carregui la previsualització"
+
+msgid "Completes the current preview or adds a new frame to the roll."
+msgstr "Completa la previsualització actual o afegeix un fotograma al rodet."
+
+msgid "Check the crop before scanning this frame."
+msgstr "Revisa el retall abans d’escanejar aquest fotograma."

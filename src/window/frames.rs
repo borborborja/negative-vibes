@@ -125,6 +125,10 @@ impl Window {
     /// buffer and remains usable throughout the scan and the disk write.
     pub(super) fn set_busy(&self, busy: bool) {
         self.imp().busy.set(busy);
+        if !busy && self.imp().button_capture.take().is_some() {
+            self.imp().raw_only.set(false);
+        }
+        self.refresh_button_watch();
         // Only the scan target changed. Leave the focused editor and
         // controls in all the other rows in place, including on cancel.
         let target = if busy { self.imp().scan_target.get() } else { self.imp().scan_target.take() };
@@ -576,6 +580,8 @@ impl Window {
                     return;
                 }
             };
+            win.apply_button_film(idx);
+            win.imp().advance_from.take();
             if let Some(f) = win.imp().roll.borrow_mut().as_mut().and_then(|r| r.frame_mut(idx)) {
                 if f.preview_size != Some(size) {
                     f.geometry.crop = None;

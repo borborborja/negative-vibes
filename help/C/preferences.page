@@ -2,7 +2,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="preferences">
   <info>
     <link type="guide" xref="index" group="reference"/>
-    <revision pkgversion="0.4.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.4.0" date="2026-12-25" status="final"/>
     <credit type="author"><name>Christian Schaller</name></credit>
     <desc>What the application does, and what a new roll starts with.</desc>
   </info>
@@ -14,6 +14,7 @@
   <terms>
     <item><title><gui>General</gui></title><p>Whether the guide opens at the start, whether to preview as soon as the scanner is ready, whether to export after each scan and open the picture, a sound when a scan is finished, the colour of dust marks, and a button to restore the defaults.</p></item>
     <item><title><gui>Scanning</gui></title><p>The preview and scan resolutions, infrared, samples and multi-exposure, and how far out of line the infrared and separate scans may be put right, in pixels.</p></item>
+    <item><title><gui>Buttons</gui></title><p>Test <link xref="scanning#hardware-buttons">QuickScan and IntelliScan</link> and configure the capture profile for each single and double press.</p></item>
     <item><title><gui>Output</gui></title><p>The format, file name, folder, colour space and what to embed.</p></item>
     <item><title><gui>Immich</gui></title><p>Enter your server and credentials, connect and manage your <link xref="immich">account and album</link>.</p></item>
     <item><title><gui>Colour</gui></title><p>The scanner profile new rolls start with.</p></item>

@@ -205,7 +205,7 @@ mod imp {
 
                     // Get device name from window state.
                     if let crate::window::imp::ScanUiState::Ready { device_name } = &*win.imp().scan_state.borrow() {
-                        worker.start_scan(device_name.clone(), win.preview_dpi(), false, None);
+                        worker.start_scan(device_name.clone(), win.imp().acquisition_dpi.get(), false, None);
                     } else {
                         win.scanner_not_ready();
                     }
@@ -222,7 +222,7 @@ mod imp {
                     let Some(win) = app.main_window() else { return };
 
                     if let crate::window::imp::ScanUiState::Ready { device_name } = &*win.imp().scan_state.borrow() {
-                        worker.start_scan_with(device_name.clone(), win.final_scan_dpi(), win.scan_with_ir(), win.scan_area(), win.scan_passes());
+                        worker.start_scan_with(device_name.clone(), win.imp().acquisition_dpi.get(), win.scan_with_ir(), win.scan_area(), win.scan_passes());
                     } else {
                         win.scanner_not_ready();
                     }

@@ -2,7 +2,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="scanning" xml:lang="ca">
   <info>
     <link type="guide" xref="index" group="scan"/>
-    <revision pkgversion="0.4.0" date="2026-12-24" status="final"/>
+    <revision pkgversion="0.4.0" date="2026-12-25" status="final"/>
     <desc>Ajusta la resolució i continua treballant mentre es desa una altra imatge.</desc>
   </info>
   <title>Escanejar mentre edites</title>
@@ -14,4 +14,15 @@
   <p>Amb un portanegatius manual, mou la tira quan aparegui l’avís. Prem <gui>Escaneig final</gui> o <key>Ctrl+Retorn</key> per capturar tot el fotograma següent a la resolució indicada, sense vista prèvia. El nou fotograma fa servir els ajustos del rodet. La indicació <gui>+ IR</gui> confirma que es demanarà el canal infraroig. Mantén la tira quieta fins que acabi.</p>
   <p>Si necessites ajustar l’enquadrament, tria <gui>Només vista prèvia</gui>, marca el rectangle i prem <gui>Escaneja</gui>. En l’escaneig per lots, l’avís ofereix l’escaneig final directe.</p>
   <p>Amb una vista prèvia múltiple pots escanejar només la selecció. Diverses mostres ajuden a reduir el soroll. La multiexposició necessita control de l’exposició de l’escàner.</p>
+  <section id="hardware-buttons"><title>QuickScan i IntelliScan</title>
+    <p>Obre <gui>Botons de l'escàner…</gui> al menú principal o <gui>Preferències</gui> → <gui>Botons</gui>. Prem i deixa anar un botó aquí per veure'n el nom, el gest i el comptador sense moure l'escàner. Per escanejar, tanca les preferències i mantén activa la finestra principal. Les pulsacions durant una captura s'ignoren.</p>
+    <list>
+      <item><p>Prem <gui>QuickScan</gui> un cop per escanejar amb la configuració del rodet o dos per fer una vista prèvia.</p></item>
+      <item><p>Prem <gui>IntelliScan</gui> un cop per a un negatiu en color amb infraroigs si estan disponibles, o dos per a un negatiu en blanc i negre sense infraroigs.</p></item>
+    </list>
+    <p>Per a una doble pulsació, prem i deixa anar el mateix botó dos cops. L'interval inicial és de 500 ms. Si es registra una pulsació simple quan en volies una de doble, augmenta el <gui>Temps entre pulsacions</gui>. Una doble pulsació executa una sola acció.</p>
+    <p>Tria una de les quatre files per canviar l'acció, personalitzar la captura o aplicar un perfil desat. <gui>Només RAW</gui> omet l'exportació automàtica. <gui>Restableix aquesta pulsació</gui> recupera només l'assignació seleccionada.</p>
+    <p>L'escaneig final completa la vista prèvia activa i en respecta el retall. Si la foto ja està escanejada, crea el fotograma següent al mateix rodet. Avança la tira a mà quan s'indiqui. El tipus de pel·lícula i l'emulsió només s'apliquen al fotograma capturat.</p>
+    <note><p>L'aplicació llegeix els sensors scan i intelliscan que indica SANE. La connexió USB directa al Linux també admet l'OpticFilm 8200i original (07b3:130d, revisió 6.05). El portal d'escàners necessita que el controlador comuniqui les pulsacions.</p></note>
+  </section>
 </page>

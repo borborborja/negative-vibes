@@ -10,6 +10,17 @@ flatpak run io.github.cschalle.NegativeVibes
 
 El archivo `SHA256SUMS` permite comprobar la descarga con `sha256sum --ignore-missing -c SHA256SUMS`.
 
+### QuickScan e IntelliScan
+
+En **Preferencias → Botones** puedes probar los botones sin escanear, elegir el tiempo entre pulsaciones y asignar un perfil a cada gesto. Para escanear, cierra las preferencias y mantén activa la ventana principal.
+
+| Botón | Una pulsación | Dos pulsaciones |
+| --- | --- | --- |
+| QuickScan | Escaneo final con los ajustes del carrete | Vista previa |
+| IntelliScan | Negativo en color con IR si está disponible | Negativo en blanco y negro sin IR |
+
+Cada gesto ejecuta una sola acción. El escaneo final completa la vista previa y respeta su recorte. Si la foto ya está escaneada, añade un fotograma al mismo carrete. En el OpticFilm, avanza la tira a mano cuando aparezca el aviso.
+
 ### Novedades de la versión 0.4.0
 
 - Al avanzar la tira, pulsa **Escaneo final** o **Ctrl+Intro** para capturar todo el siguiente fotograma directamente a la resolución indicada. **+ IR** indica que se incluye el infrarrojo. Respeta las opciones de procesado y exportación del carrete.

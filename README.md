@@ -18,6 +18,17 @@ Cuando aparezca el aviso, avanza la tira y pulsa **Escaneo final** o **Ctrl+Intr
 
 Para comprobar el encuadre antes de escanear, elige **Solo vista previa** y ajusta el rectángulo. El escaneo final respetará ese recorte.
 
+### QuickScan e IntelliScan
+
+Abre **Botones del escáner…** en el menú principal o **Preferencias → Botones**. En esa pantalla puedes probar los botones sin mover el escáner. Cada fila permite elegir una acción, personalizar la captura, copiar los ajustes del carrete o aplicar un perfil guardado.
+
+| Botón | Pulsación simple | Pulsación doble |
+| --- | --- | --- |
+| QuickScan | Escaneo final con los ajustes del carrete | Vista previa |
+| IntelliScan | Negativo en color con IR si está disponible | Negativo en B/N sin IR |
+
+Cierra Preferencias y mantén activa la ventana principal para escanear. Para una doble, pulsa y suelta dos veces el mismo botón. El tiempo inicial es de 500 ms. Cada gesto ejecuta una sola acción. El escaneo final completa la vista previa activa o crea otro fotograma si la foto ya está escaneada. El perfil se aplica solo a esa foto. Con el OpticFilm, avanza la tira a mano cuando se indique.
+
 ### Girar las fotos automáticamente
 
 Activa **Preferencias → Escaneo → Giro automático** para los primeros escaneos definitivos y las importaciones. Viene desactivado. El programa compara las cuatro orientaciones en tu equipo, sin IA. Busca el contraste de los ojos, la nariz y la boca, y en exteriores también el cielo y el horizonte. Si las señales son débiles o se contradicen, deja la foto como está.
@@ -116,10 +127,14 @@ naming, folder, colour space and embedded profile and metadata.*
   Only, multi-sample and multi-exposure, infrared capture, cancel at any time. The app reads
   what the scanner can do instead of assuming a model (`data/devices.toml` adds what SANE
   cannot report).
-- **Scanner buttons:** a scanner that reports its front-panel buttons to SANE can drive the
-  app with them. On the OpticFilm 8200i, QuickScan scans and IntelliScan previews. The
-  buttons are watched only while the window is active, so the scanner stays available to
-  other programs the rest of the time.
+- **Scanner buttons** — Open **Preferences → Buttons** to test and configure single and
+  double presses without moving the scanner. QuickScan scans with the roll settings or
+  previews on a double press. IntelliScan scans a colour negative with IR when available
+  or a black and white negative without IR on a double press. Each gesture can use its own
+  capture profile. A final scan completes the active preview or adds a new frame to the
+  roll. Keep the main window active and advance a manual holder yourself. Supported
+  inputs include SANE's `scan` and `intelliscan` sensors and the original OpticFilm
+  8200i (USB `07b3:130d`, revision 6.05) on a direct Linux USB connection.
 - **Rolls and frames:** settings for the whole roll with per-frame overrides, frame detection,
   resizable crop rectangles, rotate/flip, fine straighten, keep/reject, per-frame undo.
 - **Negative conversion:** density-space inversion with film base, dye crosstalk and colour

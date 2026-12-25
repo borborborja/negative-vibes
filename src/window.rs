@@ -211,7 +211,13 @@ pub(crate) mod imp {
         /// The scanner can capture infrared, and the switch for it.
         pub device_ir: Cell<bool>,
         /// The scanner reports front-panel buttons we act on.
-        pub device_buttons: Cell<bool>,
+        pub device_buttons: Cell<Option<nv_acquire::event::ButtonSource>>,
+        pub button_generation: Cell<u64>,
+        pub button_preferences: glib::WeakRef<adw::PreferencesWindow>,
+        pub button_status: glib::WeakRef<adw::ActionRow>,
+        pub button_count: Cell<u32>,
+        /// Snapshot for the reserved frame, cleared on every acquisition exit.
+        pub button_capture: RefCell<Option<crate::prefs::buttons::ButtonProfile>>,
         /// Session default for capturing infrared when a roll has no setting.
         pub with_ir: Cell<bool>,
         pub ir_row: RefCell<Option<adw::SwitchRow>>,
@@ -344,6 +350,7 @@ pub(crate) mod imp {
 }
 
 mod batch;
+mod buttons;
 mod calibrate_ui;
 mod chrome;
 pub use chrome::{print_min_widths, print_wide_widgets};
@@ -449,6 +456,7 @@ impl Window {
         view_menu.append(Some(tr("Show Inspector")), Some("win.toggle-inspector"));
         main_menu.append_section(None, &view_menu);
         main_menu.append(Some(tr("Choose Scanner…")), Some("app.select-scanner"));
+        main_menu.append(Some(tr("Scanner Buttons…")), Some("win.scanner-buttons"));
         main_menu.append(Some(tr("Calibrate with IT8 Target…")), Some("win.calibrate"));
         let film_menu = gio::Menu::new();
         film_menu.append(Some(tr("Create Film Profile…")), Some("win.film-create"));
@@ -2363,17 +2371,29 @@ impl Window {
         if imp.busy.get() || !self.device_ready() {
             return;
         }
+        let from_button = imp.button_capture.borrow().is_some();
+        let previous = from_button.then(|| self.capture_selection());
+        if from_button && !self.save_before_switch() {
+            return;
+        }
         let advance = self.take_advance();
         // Preview on a finished frame always starts another one. Reserve the
         // destination now, before the user can navigate to an earlier image.
         let scanned = self.selected().is_some_and(|idx| imp.roll.borrow().as_ref().and_then(|r| r.frame(idx)).is_some_and(|f| f.raw.is_some()));
-        let Some(idx) = self.ensure_roll_and_frame(advance || scanned) else {
+        let fresh = advance || scanned || (from_button && self.selected().is_none());
+        let Some(idx) = self.ensure_roll_and_frame(fresh) else {
+            if advance {
+                self.show_advance_banner();
+            }
             self.end_batch();
             return;
         };
+        if fresh && let Some(previous) = previous {
+            imp.advance_from.replace(Some(previous));
+        }
         imp.scan_target.set(Some(idx));
         imp.scan_kind.set(imp::ScanKind::Preview);
-        imp.acquisition_dpi.set(self.preview_dpi());
+        imp.acquisition_dpi.set(self.capture_dpi(self.preview_dpi()));
         self.begin_acquisition();
         if self.frame_source(idx).is_none() {
             self.clear_canvas();
@@ -2388,7 +2408,7 @@ impl Window {
     /// Resolution for final scans: the roll's setting, else the session's.
     pub fn final_scan_dpi(&self) -> u32 {
         // The patches of an IT8 target are large: 1200 dpi reads them as well as 3600 does, in a ninth of the time.
-        if self.imp().calibrate_after_scan.get() { guided_ui::fit_dpi(&self.resolutions(), self.scan_dpi().min(1200)) } else { self.scan_dpi() }
+        if self.imp().calibrate_after_scan.get() { guided_ui::fit_dpi(&self.resolutions(), self.scan_dpi().min(1200)) } else { self.capture_dpi(self.scan_dpi()) }
     }
 
     /// Scan the frame on the canvas, inside the rectangle drawn on it.
@@ -2405,7 +2425,7 @@ impl Window {
                 self.end_batch();
                 return;
             }
-            let previous = batch::AdvanceSelection { focus: self.selected(), frames: self.selected_indices() };
+            let previous = self.capture_selection();
             let Some(idx) = self.ensure_roll_and_frame(true) else {
                 self.end_batch();
                 return;
@@ -2536,6 +2556,8 @@ impl Window {
                         self.set_page("no-scanner");
                     }
                     *self.imp().scan_state.borrow_mut() = ScanUiState::NoScanner;
+                    self.imp().device_buttons.set(None);
+                    self.refresh_button_watch();
                     self.set_scan_controls_sensitive(false, false);
                     // Nothing is chosen yet and the app does nothing without a scanner, so ask right
                     // away, once: after a cancelled dialog the page's button is the way back.
@@ -2708,61 +2730,11 @@ impl Window {
 
             ScanEvent::IrFrameDone => self.imp().receiving_ir.set(false),
 
-            ScanEvent::ButtonPressed(button) => {
-                self.on_button_pressed(button);
+            ScanEvent::ButtonPressed { button, press, generation } => {
+                self.on_button_pressed(crate::prefs::buttons::Slot(button, press), generation);
             }
-
+            ScanEvent::ButtonWatchStatus { generation, ready } => self.button_watch_status(generation, ready),
             ScanEvent::DeviceReady { .. } => {}
-        }
-    }
-
-    /// Act on a press of a button on the scanner itself.
-    ///
-    /// QuickScan scans, IntelliScan previews -- the division the scanner's own
-    /// labels imply: one button finishes the job, the other sets it up.
-    ///
-    /// A press while the app is busy is dropped rather than queued: by the time
-    /// a long scan ends, a scan the user asked for minutes ago is not something
-    /// they still expect to start on its own.
-    fn on_button_pressed(&self, button: nv_acquire::event::ScanButton) {
-        use nv_acquire::event::ScanButton;
-
-        if self.imp().busy.get() {
-            return;
-        }
-        // The same paths as the window's own buttons, so the frame, the area and the advance
-        // banner are handled the same way: the app's actions alone would scan the last target.
-        match button {
-            ScanButton::Scan => self.scan_selected(false),
-            ScanButton::IntelliScan => {
-                if self.device_ready() {
-                    self.outside_guide();
-                    self.start_preview();
-                }
-            }
-        }
-    }
-
-    /// Start or stop watching the scanner's buttons.
-    ///
-    /// Watching holds the scanner open, so it is limited to when the window is
-    /// active: with Negative Vibes in the background, `scanimage` and friends
-    /// keep working. The worker gives the scanner up for its own scans and
-    /// takes it back afterwards, so this does not have to follow a scan.
-    pub(crate) fn refresh_button_watch(&self) {
-        use imp::ScanUiState;
-
-        let Some(app) = self.application().and_downcast::<crate::application::Application>() else { return };
-        let Some(worker) = app.imp().worker.get() else { return };
-
-        let device = match &*self.imp().scan_state.borrow() {
-            ScanUiState::Ready { device_name } if self.imp().device_buttons.get() => Some(device_name.clone()),
-            _ => None,
-        };
-
-        match device {
-            Some(name) if self.is_active() => worker.watch_buttons(name),
-            _ => worker.stop_watching(),
         }
     }
 
@@ -2870,7 +2842,7 @@ impl Window {
         self.set_scan_controls_sensitive(false, false);
         self.show_toast(tr("Saving scan…"));
         let scan_file = path.clone();
-        let film = self.rotation_film_type(frame_idx);
+        let film = self.rotation_film_type(frame_idx).map(|kind| self.capture_film().unwrap_or(kind));
         let win_weak = self.downgrade();
         glib::MainContext::default().spawn_local(async move {
             let write_path = path.clone();
@@ -2886,6 +2858,7 @@ impl Window {
                 Ok(Ok(turn)) => {
                     // This belongs to the scan target even while another
                     // frame is being edited. Commit it before queuing export.
+                    win.apply_button_film(frame_idx);
                     let rotated =
                         turn.is_some_and(|rotation| rotation != 0 && !calibrating && win.rotation_film_type(frame_idx) == film && win.apply_initial_rotation(frame_idx, rotation));
                     win.record_scan(frame_idx, filename, dpi, depth, channels, w, h, has_ir);

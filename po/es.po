@@ -2554,3 +2554,141 @@ msgstr "Se alinearán y combinarán {} escaneos por fotograma"
 
 msgid "~/Pictures/Scans/&lt;roll&gt; (default)"
 msgstr "~/Pictures/Scans/&lt;carrete&gt; (predeterminada)"
+
+msgid "Above 3600 ppi the scanner makes one pass"
+msgstr "Por encima de 3600 ppp se hace una sola pasada"
+
+msgid "Apply a copy to this press. Each assignment keeps its own settings."
+msgstr "Al aplicar un perfil se copia su configuración solo a esta pulsación."
+
+msgid "Apply these settings only to the frame you capture."
+msgstr "Estos ajustes se aplican solo al fotograma que captures."
+
+msgid "Automatic"
+msgstr "Automática"
+
+msgid "Button Test"
+msgstr "Prueba de botones"
+
+msgid "Button test paused"
+msgstr "Prueba en pausa"
+
+msgid "Buttons"
+msgstr "Botones"
+
+msgid "Choose a different name"
+msgstr "Elige otro nombre"
+
+msgid "Connect a scanner to test its buttons"
+msgstr "Conecta un escáner para probar sus botones"
+
+msgid "Connecting to the buttons…"
+msgstr "Conectando con el panel del escáner…"
+
+msgid "Copy from Current Roll"
+msgstr "Copiar del carrete actual"
+
+msgid "Could not read the buttons. Check the connection and try again."
+msgstr "No se pudieron leer los botones. Comprueba la conexión y vuelve a intentarlo."
+
+msgid "Customise Capture"
+msgstr "Personalizar captura"
+
+msgid "Delete Saved Profile?"
+msgstr "¿Eliminar el perfil guardado?"
+
+msgid "Disabled"
+msgstr "Desactivado"
+
+msgid "Double Press"
+msgstr "Pulsación doble"
+
+msgid "For colour negatives on compatible scanners"
+msgstr "Para negativos en color con escáneres compatibles"
+
+msgid "Generic"
+msgstr "Genérico"
+
+msgid "IR if available"
+msgstr "Con IR si está disponible"
+
+msgid "Infrared is off for this film type"
+msgstr "Este tipo de película se escanea sin infrarrojos"
+
+msgid "New Profile Name"
+msgstr "Nombre del nuevo perfil"
+
+msgid "No IR"
+msgstr "Sin IR"
+
+msgid "On Press"
+msgstr "Al pulsar"
+
+msgid "On this scanner"
+msgstr "En este escáner"
+
+msgid "Press and release a scanner button"
+msgstr "Pulsa y suelta un botón del escáner"
+
+msgid "Profiles"
+msgstr "Perfiles"
+
+msgid "RAW Only"
+msgstr "Solo RAW"
+
+msgid "Reset This Press"
+msgstr "Restablecer esta pulsación"
+
+msgid "Roll film"
+msgstr "Película del carrete"
+
+msgid "Roll resolution"
+msgstr "Resolución del carrete"
+
+msgid "Roll settings"
+msgstr "Ajustes del carrete"
+
+msgid "Saved Profiles"
+msgstr "Perfiles guardados"
+
+msgid "Scanner Buttons"
+msgstr "Botones del escáner"
+
+msgid "Scanner Buttons…"
+msgstr "Botones del escáner…"
+
+msgid "Scanner buttons are off"
+msgstr "Los botones del escáner están desactivados"
+
+msgid "Select one frame to use the scanner buttons"
+msgstr "Selecciona un solo fotograma para usar los botones del escáner"
+
+msgid "Single Press"
+msgstr "Pulsación simple"
+
+msgid "Test the buttons here without scanning. Close Preferences and keep the main window active to scan."
+msgstr "Aquí puedes probar los botones sin escanear. Para escanear, cierra Preferencias y mantén activa la ventana principal."
+
+msgid "This scanner reports no supported buttons"
+msgstr "Este escáner no indica que tenga botones compatibles"
+
+msgid "Time Between Presses"
+msgstr "Tiempo entre pulsaciones"
+
+msgid "Unavailable on this scanner"
+msgstr "No disponible en este escáner"
+
+msgid "Use Scanner Buttons"
+msgstr "Usar los botones del escáner"
+
+msgid "Wait for the current scan to finish"
+msgstr "Espera a que termine el escaneo"
+
+msgid "Wait for the preview to load"
+msgstr "Espera a que se cargue la vista previa"
+
+msgid "Completes the current preview or adds a new frame to the roll."
+msgstr "Completa la vista previa actual o añade un fotograma al carrete."
+
+msgid "Check the crop before scanning this frame."
+msgstr "Revisa el recorte antes de escanear este fotograma."

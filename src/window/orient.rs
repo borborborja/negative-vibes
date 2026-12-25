@@ -219,6 +219,7 @@ impl Window {
             return;
         }
         self.imp().analysing.set(true);
+        self.refresh_button_watch();
         self.show_toast(tr("Checking orientation…"));
         let weak = self.downgrade();
         glib::MainContext::default().spawn_local(async move {
@@ -233,6 +234,7 @@ impl Window {
             .await;
             let Some(win) = weak.upgrade() else { return };
             win.imp().analysing.set(false);
+            win.refresh_button_watch();
             let Ok(Ok(results)) = result else {
                 win.show_toast(tr("Could not read the photos to check their orientation"));
                 return;

@@ -270,8 +270,19 @@ The app decides what to show from **capabilities**, not backend names. `DeviceCa
 | Streaming progress | Quirks (`streaming-progress`) | A real progress bar |
 | Neutralise list | Quirks | Options turned off before a scan (§5.4) |
 
-There is no page that shows every SANE option: only what the app uses is exposed. A scanner
-button as a trigger, calibration actions and analogue gain are not implemented.
+The app exposes the options it uses. Calibration actions and analogue gain are not implemented.
+The acquisition worker watches the SANE `scan` and `intelliscan` sensors or portal events
+while the main window is active and idle. Preferences → Buttons has a test mode that
+reports gestures without starting a scan. The worker releases the panel before acquisition.
+
+On Linux, the original OpticFilm 8200i lacks SANE button sensors. For a local
+`genesys:libusb` device the worker first verifies USB `07b3:130d`, bcdDevice 6.05 on
+the open file and claims interface 0. Only then does it read GPIO bank 0x6d every
+20 ms. Two repetitions of each press measured 0x5f at rest, 0x5b for QuickScan
+and 0x57 for IntelliScan. The worker requires stable transitions, times a double
+press from the first release and discards conflicting input. The scanner portal
+uses only backend events. A watch generation prevents an old gesture from
+starting a scan after a change of focus, roll or mode.
 
 ### 5.3 Acquisition
 
@@ -364,8 +375,10 @@ pixels). Freeze one translation in scan coordinates for all tiles. Resampling is
   still be required. Cancellation restores the prompt and drops an untouched reservation.
 
 The quirks file declares the kind; without an entry a device whose full scan area is smaller
-than 40 × 30 mm is treated as manual advance. Pressing a scanner button to continue the loop is
-not implemented (the backend exposes no button).
+than 40 × 30 mm is treated as manual advance. Each physical button has separate single-
+and double-press profiles. A final scan fills the selected preview with its crop or
+reserves a fresh frame, including when a finished frame is selected. A film override
+is committed only to the destination frame after its scan or preview has been written.
 
 ### 5.8 No scanner: open raw scans
 
@@ -1198,7 +1211,7 @@ configuration and was cut short when opening the stock `genesys` entry for the s
 (R10 in §13). The third, through a private configuration that lists only `plustek8200i` and with
 the script stopping if the USB address changes, is the one above.
 
-**Not verified.** The scanner's scan button is not used. The 2026-10-09 notes record several
+**Not verified.** The 2026-10-09 notes record several
 dialogs and widgets as built and started but not clicked through (the Scan a Roll window, the
 colour wheel, the loupe and HQ view, the navigator, the film profile dialog); this document does
 not know whether that has changed since. A real slide, a measured film stock and a real wedge scan have not been scanned. Google Photos upload has only
@@ -1449,7 +1462,7 @@ Conventions:
 | R2 | Negative conversion quality is the product. Good defaults need measured film profiles and tuning. | Golden tests on real frames; roll analysis plus Auto needs no profile. The named stocks are unmeasured, and no SilverFast comparison has been recorded (§11.5). |
 | R3 | 7200 dpi memory and speed. | Addressed: tiles, proxies, a strip-streaming raw store; H8 peak 1.3 GB (§10). The scan side of memory is not measured separately. |
 | R4 | Flatpak and SANE: the sandbox needs the SANE backends inside it, and the 8200i backend is out of tree. | The Flatpak builds the backend from its repository into the app with `--device=all` and `--share=network`. The portal proposal (§5.9) is the route to dropping both. Flathub submission is not done (`build-aux/flathub/README.md` lists what is left). |
-| R5 | Manual-advance batch scanning depends on the user. | Clear prompts. A scanner button to continue is not supported by the backend. |
+| R5 | Manual-advance batch scanning depends on the user. | Clear prompts. Advance the holder before using a scanner button to continue. |
 | R6 | IR dust removal on other scanners may need registration and crosstalk handling that the 8200i does not exercise. | Both are implemented and tested on synthetic data only. |
 | R7 | The `plustek8200i` backend is outside sane-backends. | It ships as a separate RPM and is built into the Flatpak. Upstreaming is separate work; an upstream SANE ticket exists. |
 | R8 | Google Photos upload needs Google's app verification before anyone but the listed test users can sign in. | The OAuth client exists and is built in from `build-aux/google-client.env` (git-ignored; the ID is in the manifests). Until it is verified the app is in testing mode. Users can enter their own client under Preferences, Advanced. |

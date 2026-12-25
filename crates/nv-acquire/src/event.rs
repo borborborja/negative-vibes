@@ -22,13 +22,54 @@ pub enum WorkerCmd {
     Cancel,
     /// Start or stop watching the scanner's front-panel buttons.
     ///
-    /// `Some(name)` holds that device open and polls its sensor options;
+    /// `Some(watch)` holds that device open and polls its panel;
     /// `None` stops and lets the scanner go. Watching has to be given up
     /// around any other operation, because a SANE backend allows one open
     /// handle at a time -- the worker does that itself.
-    WatchButtons { device_name: Option<String> },
+    WatchButtons(Option<ButtonWatch>),
     /// Shut the worker thread down.
     Quit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonSource {
+    Sane,
+    #[cfg(target_os = "linux")]
+    Gl845,
+}
+
+impl ButtonSource {
+    /// Prefer sensors exposed by the backend. The fallback is only for a
+    /// local Genesys scanner and must still verify the USB descriptor on open.
+    pub fn for_scanner(caps: &DeviceCapabilities) -> Option<Self> {
+        if caps.buttons.iter().any(|name| ScanButton::from_option_name(name).is_some()) {
+            return Some(Self::Sane);
+        }
+        #[cfg(target_os = "linux")]
+        if caps.vendor.trim().eq_ignore_ascii_case("plustek")
+            && caps.model.trim().eq_ignore_ascii_case("OpticFilm 8200i")
+            && crate::gl845::address(&caps.device_name).is_some()
+            && std::env::var("NV_SCANNER_BACKEND").as_deref() != Ok("portal")
+        {
+            return Some(Self::Gl845);
+        }
+        None
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ButtonWatch {
+    pub device_name: String,
+    pub source: ButtonSource,
+    pub double_ms: u32,
+    /// Each focus or mode change invalidates pending and queued gestures.
+    pub generation: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonPress {
+    Single,
+    Double,
 }
 
 /// A front-panel button the scanner reports.
@@ -119,8 +160,10 @@ pub enum ScanEvent {
     /// The scan was cancelled by the user.
     Cancelled,
 
-    /// A front-panel button was pressed. One event per press.
-    ButtonPressed(ScanButton),
+    /// A complete gesture. Never send the first half of a double press.
+    ButtonPressed { button: ScanButton, press: ButtonPress, generation: u64 },
+    /// A panel failure must not abort a scan or dismiss the current roll.
+    ButtonWatchStatus { generation: u64, ready: bool },
 }
 
 #[cfg(test)]

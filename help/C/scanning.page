@@ -2,7 +2,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="scanning">
   <info>
     <link type="guide" xref="index" group="scan"/>
-    <revision pkgversion="0.4.0" date="2026-12-24" status="draft"/>
+    <revision pkgversion="0.4.0" date="2026-12-25" status="draft"/>
     <credit type="author"><name>Christian Schaller</name></credit>
     <desc>Resolution, infrared, noise reduction and scanning many frames.</desc>
   </info>
@@ -24,10 +24,16 @@
       <item><p><gui>Stop</gui> stops the scanner and a batch that is under way.</p></item>
     </list>
   </section>
-  <section id="hardware-buttons"><title>Buttons on the scanner itself</title>
-    <p>Some scanners have buttons on the front, and those can start a scan without the keyboard or the mouse. On the Plustek OpticFilm 8200i, <gui>QuickScan</gui> scans the selected frame and <gui>IntelliScan</gui> makes a preview, the same as the buttons in the window.</p>
-    <p>The buttons work while the Negative Vibes window is the active one. Click another window and they stop, so that other scanning programs can use the scanner; click back and they work again. A press while a scan is already running is ignored, so a long scan cannot be followed by one you no longer expect.</p>
-    <note><p>This needs a scanner whose SANE driver reports its buttons. If the buttons do nothing, the driver most likely does not report them yet, and the buttons in the window do the same jobs.</p></note>
+  <section id="hardware-buttons"><title>QuickScan and IntelliScan</title>
+    <p>Open <gui>Scanner Buttons…</gui> in the main menu or <gui>Preferences</gui> → <gui>Buttons</gui>. Press and release a button here to see its name, gesture and count without moving the scanner. To scan, close Preferences and keep the main window active. Presses during a capture are ignored.</p>
+    <list>
+      <item><p>Press <gui>QuickScan</gui> once to scan with the roll settings or twice to preview.</p></item>
+      <item><p>Press <gui>IntelliScan</gui> once for a colour negative with infrared when available, or twice for a black and white negative without infrared.</p></item>
+    </list>
+    <p>For a double press, press and release the same button twice. The default interval is 500 ms. Increase <gui>Time Between Presses</gui> if two presses register as one. A double press runs just one action.</p>
+    <p>Choose any of the four rows to change the action, customise capture settings or apply a saved profile. <gui>RAW Only</gui> skips automatic export. <gui>Reset This Press</gui> restores just the selected assignment.</p>
+    <p>A final scan completes the active preview with its crop. If the photo already has a scan, it creates the next frame in the same roll. Advance the holder by hand when prompted. The film type and emulsion apply to the captured frame only.</p>
+    <note><p>The app reads the scan and intelliscan sensors reported by SANE. Direct USB on Linux also supports the original OpticFilm 8200i (07b3:130d, revision 6.05). The scanner portal requires backend button events.</p></note>
   </section>
   <p>A scan is saved in the roll the moment it is finished, exactly as the scanner delivered it. Nothing you do afterwards changes it.</p>
 </page>

@@ -13,6 +13,9 @@ async-channel = "2"
 nv-sane-portal = { path = "../nv-sane-portal", optional = true }
 thiserror = "1"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 [features]
 # Scan through the proposed scanner portal instead of libsane in this process, when
 # NV_SCANNER_BACKEND=portal. Prototype; see flatpak-scanner-portal/docs/.

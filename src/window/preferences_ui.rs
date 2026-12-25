@@ -15,7 +15,9 @@ use crate::prefs::{Appearance, Prefs};
 
 type Save = Rc<dyn Fn(&dyn Fn(&mut Prefs))>;
 
-fn switch(title: &str, subtitle: &str, on: bool, save: &Save, set: fn(&mut Prefs, bool)) -> adw::SwitchRow {
+mod buttons;
+
+fn switch(title: &str, subtitle: &str, on: bool, save: &Save, set: impl Fn(&mut Prefs, bool) + 'static) -> adw::SwitchRow {
     let row = adw::SwitchRow::builder().title(title).subtitle(subtitle).active(on).build();
     let save = save.clone();
     row.connect_active_notify(move |r| {
@@ -25,7 +27,7 @@ fn switch(title: &str, subtitle: &str, on: bool, save: &Save, set: fn(&mut Prefs
     row
 }
 
-fn spin(title: &str, subtitle: &str, value: f64, (lo, hi, step): (f64, f64, f64), save: &Save, set: fn(&mut Prefs, f64)) -> adw::SpinRow {
+fn spin(title: &str, subtitle: &str, value: f64, (lo, hi, step): (f64, f64, f64), save: &Save, set: impl Fn(&mut Prefs, f64) + 'static) -> adw::SpinRow {
     let row = adw::SpinRow::builder().title(title).subtitle(subtitle).adjustment(&gtk::Adjustment::new(value, lo, hi, step, step * 5.0, 0.0)).build();
     let save = save.clone();
     row.connect_value_notify(move |r| {
@@ -49,7 +51,7 @@ fn combo(title: &str, subtitle: &str, labels: &[String], at: usize, save: &Save,
 }
 
 impl Window {
-    pub(super) fn open_preferences(&self) {
+    pub(super) fn open_preferences(&self, show_buttons: bool) {
         let prefs = self.imp().prefs.borrow().clone();
         let save: Save = {
             let weak = self.downgrade();
@@ -503,13 +505,18 @@ impl Window {
         google.add(&new_rolls);
         google.add(&advanced);
 
-        for p in [&general, &scanning, &output, &immich, &cms, &film, &google] {
+        let buttons = self.buttons_page(&win, &save);
+        for p in [&general, &scanning, &buttons, &output, &immich, &cms, &film, &google] {
             win.add(p);
+        }
+        if show_buttons {
+            win.set_visible_page(&buttons);
         }
         let weak = self.downgrade();
         win.connect_hide(move |_| {
             if let Some(window) = weak.upgrade() {
                 window.refresh_advance_banner();
+                window.refresh_button_watch();
             }
         });
         super::chrome::present_labelled(&win);

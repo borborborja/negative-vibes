@@ -4,6 +4,7 @@ src/application.rs
 src/immich.rs
 src/prefs.rs
 src/window/batch.rs
+src/window/buttons.rs
 src/window/calibrate_ui.rs
 src/window/chrome.rs
 src/window/colour_ui.rs
@@ -21,6 +22,7 @@ src/window/mask.rs
 src/window/metadata_ui.rs
 src/window/navigator.rs
 src/window/preferences_ui.rs
+src/window/preferences_ui/buttons.rs
 src/window/rolls.rs
 src/window/scan_settings.rs
 src/window/selection.rs
